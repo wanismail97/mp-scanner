@@ -8,7 +8,7 @@ Mengikut blueprint seksyen 13 dan 16: satu fasa disiapkan dan diuji sebelum fasa
 | Phase 2 — Web Dashboard | **Siap** (diluluskan pemilik) |
 | Phase 3 — Android App | **Siap** (diluluskan pemilik) |
 | Phase 4 — Automated Marketplace Connectors | **Siap** (diluluskan pemilik; belum disahkan terhadap laman sebenar) |
-| Phase 5 — Intelligence | **Siap** (menunggu semakan pemilik) |
+| Phase 5 — Intelligence | **Siap** (diluluskan pemilik) |
 
 ## Phase 1 — Core Engine
 
