@@ -1,0 +1,66 @@
+from datetime import datetime
+from decimal import Decimal
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from api.schemas.searches import Condition, LocationIn
+from connectors.base.models import NormalizedListing
+
+
+class MarketplaceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    enabled: bool
+    base_url: str | None
+
+
+class ConnectorOut(BaseModel):
+    """Connector metadata (blueprint 5.4)."""
+
+    id: str
+    name: str
+    marketplace_id: str
+    enabled: bool
+    available: bool
+    execution_strategy: str
+    supports_search: bool
+    supports_listing_details: bool
+    supports_price_tracking: bool
+    supports_location_filter: bool
+    supports_pagination: bool
+    concurrency: int
+    timeout_seconds: int
+    max_attempts: int
+    health_status: str
+    last_health_check_at: datetime | None
+
+
+class ConnectorHealthOut(BaseModel):
+    connector_id: str
+    health_status: str
+    details: dict[str, Any]
+    checked_at: datetime
+
+
+class ConnectorTestIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    keywords: list[str] = Field(min_length=1, max_length=10)
+    price_min: Decimal | None = Field(default=None, ge=0)
+    price_max: Decimal | None = Field(default=None, ge=0)
+    currency: str = "MYR"
+    location: LocationIn | None = None
+    condition: list[Condition] = Field(default_factory=list)
+    max_results: int = Field(default=10, ge=1, le=50)
+
+
+class ConnectorTestOut(BaseModel):
+    connector_id: str
+    ok: bool
+    duration_ms: int
+    results: list[NormalizedListing]
+    invalid: int
+    error: str | None

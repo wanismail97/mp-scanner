@@ -1,0 +1,101 @@
+# Seni Bina — MP Scanner
+
+Dokumen ini menerangkan seni bina yang **telah dibina** setakat Phase 1 (Core Engine).
+Sumber keperluan: [`PRD.md`](PRD.md) (Master Blueprint v1.1).
+
+## 1. Service
+
+| Service       | Arahan                                            | Peranan |
+|---------------|---------------------------------------------------|---------|
+| `api`         | `uvicorn main:app`                                | REST API `/api/v1`, `/healthz` |
+| `scheduler`   | `python -m modules.scheduler.main`                | Cipta scan run mengikut jadual, recovery, expiry |
+| `worker-http` | `python -m workers.main --queue http`             | Jalankan connector bukan-browser dan pipeline listing |
+| `worker-browser` | `python -m workers.main --queue browser`       | Disediakan dalam kod; service Docker ditambah dalam Phase 4 |
+| `postgres`    | PostgreSQL 16                                     | Data kekal |
+| `valkey`      | Valkey 8 (AOF aktif)                              | Queue, delayed retry, concurrency lease, isyarat batal |
+
+API, scheduler dan worker ialah proses berasingan yang berkongsi satu codebase (`backend/`).
+
+## 2. Aliran data
+
+```mermaid
+flowchart TD
+    API[FastAPI] -->|search_profiles, scan_schedules| DB[(PostgreSQL)]
+    S[Scheduler] -->|baca jadual aktif ikut jam DB| DB
+    S -->|scan_runs + scan_run_connectors| DB
+    S -->|ScanJob| R[Worker Router]
+    R -->|execution_strategy = browser| QB[mps:queue:browser]
+    R -->|lain-lain| QH[mps:queue:http]
+    QH --> WH[HTTP Worker]
+    QB --> WB[Browser Worker]
+    WH --> C[Connector.search]
+    WB --> C
+    C --> N[Connector.normalize]
+    N --> LN[Listing Normalizer]
+    LN --> D[Duplicate Detection + Price History]
+    D --> M[Matching Engine + Deal Score]
+    M --> NT[Notification Engine]
+    NT -->|notifications, event_key unik| DB
+```
+
+## 3. Scheduler (`backend/modules/scheduler/`)
+
+Setiap tick (lalai 2 saat):
+
+1. **Promote delayed** — job retry yang sudah tiba masanya dipindah dari `mps:delayed` (sorted set) ke queue sasaran (skrip Lua atomik).
+2. **Recovery**
+   - `scan_run_connectors` berstatus `running` yang melepasi `deadline_at` + grace → worker dianggap mati. Job di-queue semula (event `scan_recovery`) atau ditanda `failed` jika cubaan sudah habis.
+   - Status `queued` yang `enqueued_at` terlalu lama (entri queue hilang, cth. Valkey restart) → dihantar semula.
+3. **Expiry** — jadual yang `now() >= ends_at` ditanda `expired` dan tidak dijadualkan semula (event `search_expired`).
+4. **Slot baharu** — `SELECT … FOR UPDATE SKIP LOCKED` pada jadual aktif yang `next_run_at <= now()`:
+   - Slot = slot terkini pada grid `next_run_at + k × interval`. Slot yang terlepas semasa downtime digabung menjadi **satu** catch-up run.
+   - `scan_runs.idempotency_key = "{schedule_id}:{slot ISO}"` (unique) → tiada duplicate job bagi slot yang sama.
+   - Jika run sebelumnya masih `queued`/`running`, slot dilangkau (tiada pertindihan run bagi carian yang sama).
+   - Job dihantar ke Valkey **selepas** transaksi commit.
+
+Semua pengiraan masa menggunakan `now()` PostgreSQL. Jadual disimpan dalam DB, jadi scheduler menyambung sendiri selepas restart.
+
+### Pemetaan lifecycle (blueprint 6.4)
+
+| Blueprint         | Pelaksanaan |
+|-------------------|-------------|
+| Draft             | `scan_schedules.status = draft` (sebelum `start`) |
+| Queued / Running  | `scan_runs.status` |
+| Completed / Partial / Failed | `scan_runs.status` (diterbitkan daripada status setiap connector) |
+| WaitingNextRun    | `scan_schedules.status = active` tanpa run yang sedang berjalan |
+| Paused            | `scan_schedules.status = paused`; run yang sedang berjalan → `paused` |
+| Expired           | `scan_schedules.status = expired` |
+
+## 4. Worker (`backend/workers/`)
+
+- **Claim**: baris `scan_run_connectors` dikunci (`FOR UPDATE SKIP LOCKED`) dan ditukar `queued → running`. Entri queue berganda diabaikan → job idempotent.
+- **Concurrency per connector**: lease dalam Valkey sorted set (`mps:concurrency:{connector}`) dengan tamat tempoh. Jika penuh, job ditangguh sebentar.
+- **Timeout**: `connectors.timeout_seconds` dikenakan pada `search()`.
+- **Retry**: ralat `retryable` (cth. `ConnectorUnavailable`, `ConnectorTimeout`, `RateLimited`) dicuba semula dengan exponential backoff (`base × 2^(n-1)`, had maksimum, jitter ±20%) sehingga `connectors.max_attempts`. Setiap kegagalan direkod dalam `scan_errors`. Kegagalan muktamad → event `connector_error`.
+- **Berhenti serta-merta**: `POST /searches/{id}/pause` menanda run `paused` dan menetapkan kunci `mps:cancel:{run}`; worker memantau kunci itu semasa `search()` dan antara listing, lalu membatalkan kerja.
+- **Pipeline** (`workers/pipeline.py`): setiap listing diproses dalam transaksi sendiri dengan advisory lock pada identitinya (external ID / URL / fingerprint) supaya worker serentak tidak mencipta listing pendua.
+
+## 5. Pipeline listing
+
+1. `connector.normalize(raw)` → `NormalizedListing` (model blueprint 5.5).
+2. `modules/listings/normalizer.py` — bersihkan whitespace, mata wang huruf besar, kosa kata condition, canonical URL (buang `utm_*`, `ref`, `fbclid`, fragment), `fingerprint`, `content_hash`.
+3. `modules/listings/dedup.py` — cari listing sedia ada mengikut keutamaan blueprint 8.3: (marketplace, external ID) → canonical URL → fingerprint. Rekod harga baharu dalam `listing_prices` hanya apabila harga berubah.
+4. `modules/matching/engine.py` — peraturan 8.1 dan Deal Score 8.2.
+5. `listing_matches` (unik per listing + profil). Event:
+   - padanan baharu → `new_listing` (sekali sahaja);
+   - harga lebih rendah daripada harga terakhir yang dilihat oleh profil ini → `price_drop`;
+   - kandungan berubah → `listing_updated`.
+
+## 6. Notification engine
+
+`modules/notifications/` menyimpan setiap event ke jadual `notifications` dengan `event_key = sha256(user | profil | listing | jenis | perubahan)` (unik). `INSERT … ON CONFLICT DO NOTHING` menjamin event dihantar sekali. Saluran penghantaran (FCM, web realtime, Telegram) ialah fasa kemudian dan akan membaca notifikasi `pending`.
+
+Keutamaan notifikasi per carian disimpan dalam `search_profiles.notification_json` (medan "Notification preference" borang 11.4). Lalai: `new_listing`, `price_drop`, `search_expired`, `connector_error`, `scan_recovery`.
+
+## 7. Konfigurasi
+
+Semua konfigurasi melalui environment variable berawalan `MPS_` (lihat `backend/core/config.py` dan `.env.example`).
+
+## 8. Logging
+
+`structlog` dengan output JSON (satu baris per event) yang mengandungi `service`, `request_id` (API), `scan_run_id`, `connector_id` dan sebagainya.

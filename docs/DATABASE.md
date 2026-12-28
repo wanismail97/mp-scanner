@@ -1,0 +1,51 @@
+# Database — MP Scanner
+
+PostgreSQL 16. Skema diurus oleh Alembic (`backend/migrations/`). Model ORM: `backend/core/models.py`.
+
+```bash
+cd backend
+MPS_DATABASE_URL=postgresql+asyncpg://user:pass@host:5432/db uv run alembic upgrade head
+```
+
+Migration semasa: `0001_initial_schema`.
+
+## Jadual (blueprint 7.1)
+
+| Jadual | Medan utama | Nota |
+|--------|-------------|------|
+| `users` | `id`, `email` (unik), `display_name` | Phase 1: satu pengguna pemilik (tiada auth) |
+| `devices` | `user_id`, `platform`, `push_token` (unik), `last_seen_at` | Digunakan dalam Phase 3 (FCM) |
+| `marketplaces` | `id` (slug), `name`, `enabled`, `base_url` | Diisi daripada connector registry |
+| `connectors` | `id`, `marketplace_id`, `execution_strategy`, `capabilities` (JSONB), `concurrency`, `timeout_seconds`, `max_attempts`, `config` (JSONB), `health_status`, `health_details`, `last_health_check_at` | Metadata disegerak daripada kod; tetapan operasi dikekalkan |
+| `search_profiles` | `user_id`, `name`, `price_min`, `price_max`, `currency`, `location_json`, `condition_json`, `notification_json`, `status` | Medan 7.3 |
+| `search_keywords` | `search_profile_id`, `keyword`, `kind` (`required` / `alternative` / `excluded`), `position` | Keyword wajib, alternatif, dikecualikan (8.1) |
+| `search_marketplaces` | `search_profile_id`, `marketplace_id` | Unik per pasangan |
+| `scan_schedules` | `search_profile_id`, `interval_seconds`, `duration_seconds` (NULL = sehingga dihentikan), `starts_at`, `ends_at`, `next_run_at`, `last_run_at`, `status` | Partial index `ix_scan_schedules_due` pada `next_run_at WHERE status='active'` |
+| `scan_runs` | `scan_schedule_id`, `search_profile_id`, `slot_at`, `idempotency_key` (unik), `status`, `listings_found`, `new_matches`, `queued_at`, `started_at`, `finished_at`, `error` | Sejarah scan |
+| `scan_run_connectors` | `scan_run_id`, `connector_id`, `status`, `attempt`, `enqueued_at`, `started_at`, `deadline_at`, `finished_at`, `listings_found`, `new_matches`, `error` | Unit kerja worker; unik per (run, connector) |
+| `listings` | `marketplace_id`, `external_listing_id`, `title`, `description`, `price`, `currency`, `condition`, `location_json`, `canonical_url`, `seller_json`, `fingerprint`, `content_hash`, `source_created_at`, `first_seen_at`, `last_seen_at`, `raw_metadata` | Medan 7.4 |
+| `listing_images` | `listing_id`, `url`, `position`, `width`, `height` | Unik per (listing, url) |
+| `listing_prices` | `listing_id`, `price`, `currency`, `observed_at`, `scan_run_id` | Hanya apabila harga berubah (7.5) |
+| `listing_matches` | `listing_id`, `search_profile_id`, `scan_run_id`, `deal_score`, `score_breakdown`, `last_price`, `last_content_hash`, `first_matched_at`, `last_matched_at` | Unik per (listing, profil) |
+| `notifications` | `user_id`, `search_profile_id`, `listing_id`, `scan_run_id`, `event_type`, `event_key` (unik), `title`, `body`, `payload`, `status`, `created_at`, `sent_at`, `read_at` | Inbox + dedup (9.3) |
+| `watchlists` | `user_id`, `listing_id`, `note` | Unik per (user, listing) |
+| `connector_sessions` | `connector_id`, `session_metadata`, `expires_at` | Untuk connector yang memerlukan sesi (Phase 4) |
+| `scan_errors` | `scan_run_id`, `connector_id`, `attempt`, `error_type`, `message`, `details`, `retryable` | Setiap kegagalan / listing tidak sah |
+
+## Kekangan penting
+
+- `uq_listings_marketplace_external_id` — unik `(marketplace_id, external_listing_id) WHERE external_listing_id IS NOT NULL`.
+- Index `canonical_url` dan `fingerprint` untuk fallback deduplication (8.3).
+- `scan_runs.idempotency_key` unik — satu run bagi setiap slot jadual.
+- `notifications.event_key` unik — satu notifikasi bagi setiap event.
+- `listing_matches (listing_id, search_profile_id)` unik — satu listing boleh dipadankan dengan banyak profil tanpa salinan listing.
+
+## Medan tambahan berbanding blueprint dan sebabnya
+
+| Medan | Sebab |
+|-------|-------|
+| `listings.fingerprint`, `listings.content_hash`, `listings.seller_json` | Fingerprint fallback (7.4/8.3), pengesanan "listing updated" (9.1), medan `seller` model 5.5 |
+| `listing_matches.last_price`, `last_content_hash` | Supaya `price_drop`/`listing_updated` dikira per profil walaupun profil lain melihat perubahan dahulu |
+| `search_profiles.notification_json` | Medan "Notification preference" (11.4) |
+| `scan_run_connectors.attempt`, `deadline_at`, `enqueued_at` | Retry, timeout dan recovery selepas restart (6.5) |
+| `connectors.concurrency`, `timeout_seconds`, `max_attempts`, `config` | Concurrency setting per connector, job timeout, retry (6.5) |
