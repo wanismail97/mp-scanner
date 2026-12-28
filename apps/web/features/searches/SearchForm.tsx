@@ -1,11 +1,4 @@
 import { fieldErrors } from "@mp-scanner/api-client";
-import type { SearchCreate } from "@mp-scanner/shared-types";
-import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useState } from "react";
-import { Button } from "~/components/Button";
-import { Card } from "~/components/Card";
-import { Chip, Field, Input, Select } from "~/components/Field";
-import { marketplacesQuery } from "~/services/api";
 import {
   CONDITIONS,
   DURATION_PRESETS,
@@ -15,7 +8,14 @@ import {
   NOTIFICATION_TYPES,
   type SearchFormValues,
   toPayload,
-} from "./formModel";
+} from "@mp-scanner/api-client/search-form";
+import type { SearchCreate } from "@mp-scanner/shared-types";
+import { useQuery } from "@tanstack/react-query";
+import { type FormEvent, type ReactNode, useState } from "react";
+import { Button } from "~/components/Button";
+import { Card } from "~/components/Card";
+import { Chip, Field, Input, Select } from "~/components/Field";
+import { marketplacesQuery } from "~/services/api";
 import { KeywordInput } from "./KeywordInput";
 
 function Section({

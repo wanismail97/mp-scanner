@@ -1,9 +1,9 @@
 import { unwrap } from "@mp-scanner/api-client";
+import { emptyValues } from "@mp-scanner/api-client/search-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { PageHeader } from "~/components/PageHeader";
 import { Skeleton } from "~/components/Spinner";
-import { emptyValues } from "~/features/searches/formModel";
 import { SearchForm } from "~/features/searches/SearchForm";
 import { api, keys, marketplacesQuery } from "~/services/api";
 

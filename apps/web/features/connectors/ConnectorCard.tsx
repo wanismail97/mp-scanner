@@ -1,4 +1,5 @@
 import { fieldErrors, unwrap } from "@mp-scanner/api-client";
+import { formatRelative } from "@mp-scanner/api-client/format";
 import type { ConnectorOut, ConnectorTestOut } from "@mp-scanner/shared-types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
@@ -9,7 +10,6 @@ import { Icon } from "~/components/Icon";
 import { Price } from "~/components/Price";
 import { StatusBadge } from "~/components/StatusBadge";
 import { api, keys } from "~/services/api";
-import { formatRelative } from "~/services/format";
 
 const CAPABILITIES: [keyof ConnectorOut, string][] = [
   ["supports_search", "Search"],

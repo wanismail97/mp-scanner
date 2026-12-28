@@ -1,5 +1,5 @@
+import { formatDateTime, formatDuration, formatRelative } from "@mp-scanner/api-client/format";
 import type { SearchOut } from "@mp-scanner/shared-types";
-import { formatDateTime, formatDuration, formatRelative } from "~/services/format";
 
 export function ScheduleSummary({ search }: { search: SearchOut }) {
   const s = search.schedule;

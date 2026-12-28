@@ -1,4 +1,4 @@
-import { formatMoney } from "~/services/format";
+import { formatMoney } from "@mp-scanner/api-client/format";
 import { cn } from "./cn";
 
 export function Price({

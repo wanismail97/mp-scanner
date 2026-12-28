@@ -5,13 +5,46 @@ import contextlib
 import signal
 
 from connectors.sync import sync_connector_registry
-from core.config import get_settings
+from core.config import Settings, get_settings
 from core.database import dispose_engine, session_scope
 from core.logging import configure_logging, get_logger
 from core.queue import close_valkey, get_valkey
+from modules.notifications.delivery import deliver_pending
+from modules.notifications.push import FcmSender, PushSender, ServiceAccount
 from modules.scheduler.service import tick
 
 log = get_logger(__name__)
+
+
+def build_push_sender(settings: Settings) -> PushSender | None:
+    if not settings.fcm_credentials_file:
+        return None
+    return FcmSender(
+        ServiceAccount.from_file(settings.fcm_credentials_file),
+        endpoint=settings.fcm_endpoint,
+        timeout_seconds=settings.push_timeout_seconds,
+    )
+
+
+async def push_loop(sender: PushSender, settings: Settings, stop: asyncio.Event) -> None:
+    """Deliver pending notifications to Android devices until stopped."""
+    while not stop.is_set():
+        try:
+            async with session_scope() as session:
+                stats = await deliver_pending(session, sender, settings)
+            if stats.touched or stats.devices_removed:
+                log.info(
+                    "push_delivery",
+                    sent=stats.sent,
+                    skipped=stats.skipped,
+                    failed=stats.failed,
+                    retried=stats.retried,
+                    devices_removed=stats.devices_removed,
+                )
+        except Exception:
+            log.exception("push_delivery_failed")
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), timeout=settings.push_interval_seconds)
 
 
 async def main() -> None:
@@ -24,7 +57,13 @@ async def main() -> None:
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stop.set)
-    log.info("scheduler_started", tick_seconds=settings.scheduler_tick_seconds)
+    sender = build_push_sender(settings)
+    push_task = asyncio.create_task(push_loop(sender, settings, stop)) if sender else None
+    log.info(
+        "scheduler_started",
+        tick_seconds=settings.scheduler_tick_seconds,
+        push_enabled=sender is not None,
+    )
     try:
         while not stop.is_set():
             try:
@@ -45,6 +84,11 @@ async def main() -> None:
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), timeout=settings.scheduler_tick_seconds)
     finally:
+        stop.set()
+        if push_task is not None:
+            await push_task
+        if sender is not None:
+            await sender.aclose()
         log.info("scheduler_stopped")
         await close_valkey()
         await dispose_engine()

@@ -1,7 +1,7 @@
+import { formatRelative, titleCase } from "@mp-scanner/api-client/format";
 import type { ListingOut } from "@mp-scanner/shared-types";
 import { Link } from "@tanstack/react-router";
 import { Price } from "~/components/Price";
-import { formatRelative, titleCase } from "~/services/format";
 import { WatchButton } from "./WatchButton";
 
 function ScorePill({ score }: { score: number | null | undefined }) {

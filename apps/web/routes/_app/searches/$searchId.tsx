@@ -1,4 +1,6 @@
 import { unwrap } from "@mp-scanner/api-client";
+import { titleCase } from "@mp-scanner/api-client/format";
+import { fromSearch } from "@mp-scanner/api-client/search-form";
 import type { SearchOut } from "@mp-scanner/shared-types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -15,13 +17,11 @@ import { EmptyState, ErrorState } from "~/components/States";
 import { StatusBadge } from "~/components/StatusBadge";
 import { ListingGrid } from "~/features/listings/ListingCard";
 import { RunsTable } from "~/features/runs/RunsTable";
-import { fromSearch } from "~/features/searches/formModel";
 import { ScheduleSummary } from "~/features/searches/ScheduleSummary";
 import { SearchCommandButton } from "~/features/searches/SearchCommandButton";
 import { SearchForm } from "~/features/searches/SearchForm";
 import { useDeleteSearch } from "~/features/searches/useSearchActions";
 import { api, keys, listingsQuery, searchQuery, searchRunsQuery } from "~/services/api";
-import { titleCase } from "~/services/format";
 
 export const Route = createFileRoute("/_app/searches/$searchId")({
   validateSearch: z.object({

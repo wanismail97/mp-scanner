@@ -1,3 +1,4 @@
+import { formatDateTime, formatMoney, titleCase } from "@mp-scanner/api-client/format";
 import type { PricePointOut } from "@mp-scanner/shared-types";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
@@ -9,7 +10,6 @@ import { Skeleton } from "~/components/Spinner";
 import { ErrorState } from "~/components/States";
 import { WatchButton } from "~/features/listings/WatchButton";
 import { listingQuery, searchesQuery } from "~/services/api";
-import { formatDateTime, formatMoney, titleCase } from "~/services/format";
 
 export const Route = createFileRoute("/_app/listings/$listingId")({ component: ListingPage });
 

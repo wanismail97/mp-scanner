@@ -96,6 +96,11 @@ DEFAULT_NOTIFICATION_EVENTS: tuple[str, ...] = (
 
 
 class NotificationStatus(StrEnum):
-    PENDING = "pending"
-    SENT = "sent"
-    FAILED = "failed"
+    PENDING = "pending"  # waiting for push delivery
+    SENT = "sent"  # pushed to at least one device
+    FAILED = "failed"  # push failed permanently or after the retry limit
+    SKIPPED = "skipped"  # no push: no device, push disabled, or too old (still in the inbox)
+
+
+class DevicePlatform(StrEnum):
+    ANDROID = "android"

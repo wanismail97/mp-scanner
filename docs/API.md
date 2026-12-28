@@ -59,6 +59,11 @@ Semua endpoint `/api/v1` memerlukan sesi kecuali `POST /auth/login`. Tanpa sesi 
 | GET | `/watchlist` | Watchlist pengguna, terbaru dahulu (`WatchlistItemOut {id, created_at, listing}`) — Phase 2 |
 | GET | `/runs` | Sejarah scan merentas semua carian (`?search_id=&status=`), dengan `search_id` dan `search_name` — Phase 2 |
 | GET | `/notifications` | Notification inbox (`?event_type=&unread_only=`) |
+| POST | `/notifications/{id}/read` | Tanda satu notifikasi dibaca (`read_at` pertama dikekalkan; 404 jika bukan milik pengguna) — Phase 3 |
+| POST | `/notifications/read-all` | Tanda semua dibaca → `{"updated": n}` — Phase 3 |
+| POST | `/devices` | Daftar peranti Android untuk push (201 baharu, 200 jika token sudah wujud) — Phase 3 |
+| GET | `/devices` | Peranti pengguna (`DeviceOut`, tanpa token) — Phase 3 |
+| DELETE | `/devices/{id}` | Nyahdaftar peranti (204, idempotent; dipanggil semasa log keluar) — Phase 3 |
 | GET | `/marketplaces` | Senarai marketplace |
 | PATCH | `/marketplaces/{id}` | `{"enabled": bool}` — marketplace dinyahaktif tidak boleh dipilih untuk carian baharu dan dilangkau oleh scheduler — Phase 2 |
 | GET | `/connectors` | Senarai connector + metadata (5.4) |
@@ -67,6 +72,34 @@ Semua endpoint `/api/v1` memerlukan sesi kecuali `POST /auth/login`. Tanpa sesi 
 | POST | `/connectors/{id}/test` | Dry-run carian connector (tiada data disimpan) |
 
 Setiap item listing (`ListingOut`) dalam feed, detail dan watchlist kini mengandungi `watched`.
+
+## Peranti dan push Android (Phase 3)
+
+`POST /devices`:
+
+```json
+{"platform": "android", "push_token": "<token FCM peranti>", "name": "Pixel 7"}
+```
+
+- `push_token` ialah token FCM asli daripada `getDevicePushTokenAsync()` (10–4096 aksara).
+  Token unik: jika token sama didaftar semula (oleh pengguna sama atau lain), baris sedia ada
+  dikemas kini dan dipindah kepada pengguna yang mendaftar, dengan `last_seen_at = now()`.
+- Respons `DeviceOut {id, platform, name, last_seen_at, created_at}` — token tidak dipulangkan.
+
+Penghantaran (scheduler, apabila `MPS_FCM_CREDENTIALS_FILE` ditetapkan) membaca notifikasi
+`pending` dan menghantar mesej FCM HTTP v1 ke setiap peranti Android pengguna:
+
+```json
+{"message": {"token": "…",
+  "notification": {"title": "New listing: …", "body": "MYR 104.00 · iPhone 15 Pro · score 85"},
+  "data": {"notification_id": "…", "event_type": "new_listing",
+           "url": "mpscanner://listings/<listing_id>"},
+  "android": {"priority": "high", "notification": {"channel_id": "alerts"}}}}
+```
+
+Deep link dalam `data.url`: `mpscanner://listings/{id}` (ada listing), `mpscanner://scans/{search_id}`
+(event carian), atau `mpscanner://alerts`. Aplikasi membuka skrin tersebut apabila notifikasi diketik dan
+menanda notifikasi dibaca melalui `notification_id`.
 
 Tambahan operasi (di luar `/api/v1`): `GET /healthz` — semakan DB + Valkey untuk Docker health check (tidak memerlukan sesi).
 

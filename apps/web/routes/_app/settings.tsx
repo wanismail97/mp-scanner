@@ -1,3 +1,4 @@
+import { formatDateTime } from "@mp-scanner/api-client/format";
 import type { ThemeName } from "@mp-scanner/ui-tokens";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -7,7 +8,6 @@ import { Chip } from "~/components/Field";
 import { Icon } from "~/components/Icon";
 import { PageHeader } from "~/components/PageHeader";
 import { useLogout } from "~/features/auth/useLogout";
-import { formatDateTime } from "~/services/format";
 import { getTheme, setTheme } from "~/services/theme";
 
 export const Route = createFileRoute("/_app/settings")({ component: SettingsPage });

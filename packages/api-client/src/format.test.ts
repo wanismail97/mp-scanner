@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatElapsed, formatMoney, formatRelative, titleCase } from "~/services/format";
+import { formatDuration, formatElapsed, formatMoney, formatRelative, titleCase } from "./format";
 
 const nb = (s: string) => s.replace(/\u00a0/g, " ");
 

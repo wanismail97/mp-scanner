@@ -1,4 +1,5 @@
-# MP Scanner services: core engine (Phase 1) and web dashboard behind Nginx (Phase 2).
+# MP Scanner services: core engine (Phase 1), web dashboard behind Nginx (Phase 2),
+# Android push delivery from the scheduler (Phase 3).
 # worker-browser is added in a later phase (see docs/IMPLEMENTATION_PLAN.md).
 
 x-logging: &logging
@@ -90,6 +91,9 @@ services:
   scheduler:
     <<: *backend
     command: ["python", "-m", "modules.scheduler.main"]
+    # Firebase service account for FCM push (see README "Push notification Android").
+    volumes:
+      - ./secrets:/run/secrets/mps:ro
     depends_on:
       migrate: { condition: service_completed_successfully }
       valkey: { condition: service_healthy }

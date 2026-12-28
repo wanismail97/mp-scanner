@@ -1,6 +1,7 @@
 # Seni Bina — MP Scanner
 
-Dokumen ini menerangkan seni bina yang **telah dibina** setakat Phase 2 (Core Engine + Web Dashboard).
+Dokumen ini menerangkan seni bina yang **telah dibina** setakat Phase 3 (Core Engine, Web Dashboard,
+Android App).
 Sumber keperluan: [`PRD.md`](PRD.md) (Master Blueprint v1.1).
 
 ## 1. Service
@@ -8,7 +9,7 @@ Sumber keperluan: [`PRD.md`](PRD.md) (Master Blueprint v1.1).
 | Service       | Arahan                                            | Peranan |
 |---------------|---------------------------------------------------|---------|
 | `api`         | `uvicorn main:app`                                | REST API `/api/v1`, `/healthz` |
-| `scheduler`   | `python -m modules.scheduler.main`                | Cipta scan run mengikut jadual, recovery, expiry |
+| `scheduler`   | `python -m modules.scheduler.main`                | Cipta scan run mengikut jadual, recovery, expiry; hantar push FCM (Phase 3) |
 | `worker-http` | `python -m workers.main --queue http`             | Jalankan connector bukan-browser dan pipeline listing |
 | `worker-browser` | `python -m workers.main --queue browser`       | Disediakan dalam kod; service Docker ditambah dalam Phase 4 |
 | `postgres`    | PostgreSQL 16                                     | Data kekal |
@@ -89,7 +90,8 @@ Semua pengiraan masa menggunakan `now()` PostgreSQL. Jadual disimpan dalam DB, j
 
 ## 6. Notification engine
 
-`modules/notifications/` menyimpan setiap event ke jadual `notifications` dengan `event_key = sha256(user | profil | listing | jenis | perubahan)` (unik). `INSERT … ON CONFLICT DO NOTHING` menjamin event dihantar sekali. Saluran penghantaran (FCM, web realtime, Telegram) ialah fasa kemudian dan akan membaca notifikasi `pending`.
+`modules/notifications/` menyimpan setiap event ke jadual `notifications` dengan `event_key = sha256(user | profil | listing | jenis | perubahan)` (unik). `INSERT … ON CONFLICT DO NOTHING` menjamin event dihantar sekali. Saluran penghantaran membaca notifikasi `pending`: push Android melalui FCM dibina dalam Phase 3
+(seksyen 12); web realtime dan Telegram belum dibina.
 
 Keutamaan notifikasi per carian disimpan dalam `search_profiles.notification_json` (medan "Notification preference" borang 11.4). Lalai: `new_listing`, `price_drop`, `search_expired`, `connector_error`, `scan_recovery`.
 
@@ -135,14 +137,65 @@ apps/web/
 ├── routes/       __root, login, _app (layout + semakan sesi) dan halaman di bawah _app/
 ├── components/   UI asas: Button, Card, Field, StatusBadge, Pagination, States, Icon
 ├── features/     auth, searches (borang New Scan, tindakan jadual), listings, runs, connectors
-├── services/     api.ts (query TanStack), format.ts, theme.ts
+├── services/     api.ts (query TanStack), theme.ts
 └── tests/        unit/ (Vitest) dan e2e/ (Playwright)
 packages/
 ├── shared-types/ openapi.json + api.d.ts (dijana: npm run generate:types)
-├── api-client/   createApiClient, unwrap → ApiError, fieldErrors
+├── api-client/   createApiClient, unwrap → ApiError, fieldErrors; format, search-form (dikongsi web + Android)
 └── ui-tokens/    warna, radius, motion, statusTone; tokens.css dijana daripada index.ts
 ```
 
 Navigasi mengikut blueprint 11.3: Overview, Search Profiles, Discover, Watchlist, Scan History,
 Marketplaces, Connectors, Settings. Borang New Scan mengikut 11.4.
 
+## 11. Aplikasi Android (`apps/android/`, Phase 3)
+
+| Lapisan | Pilihan |
+|---------|---------|
+| Framework | React Native 0.88 + Expo SDK 58, expo-router (route berasaskan fail) |
+| Data | TanStack Query (sama seperti web); `packages/api-client` dengan header `Authorization: Bearer` |
+| Sesi | Alamat server + token disimpan dalam `expo-secure-store`; 401 → sesi dibuang dan kembali ke skrin log masuk |
+| Gaya | `StyleSheet` React Native dengan token `packages/ui-tokens` (tema gelap lalai, terang / ikut sistem pilihan) |
+| Push | `expo-notifications`: kebenaran, channel `alerts`, token FCM asli → `POST /devices` |
+| Ujian | jest-expo + React Native Testing Library; `expo export --platform android` mengesahkan bundle |
+
+Logik borang New Scan (`search-form`) dan format (`format`) dikongsi dengan web melalui
+`packages/api-client` (subpath `@mp-scanner/api-client/format` dan `/search-form`).
+
+Navigasi (blueprint 11.2): tab Home, Discover, My Scans, Alerts, Settings. Skrin tambahan dalam stack:
+New Scan (modal), detail scan, edit scan, detail listing, Watchlist.
+
+```text
+apps/android/
+├── app/          _layout (provider), login, (app)/_layout (push + deep link), (app)/(tabs)/…,
+│                 (app)/scans/new, (app)/scans/[id]/{index,edit}, (app)/listings/[id], (app)/watchlist
+├── components/   ui (Text, Card, Button, Chip, Field, Input), StatusBadge, States, Section, Logo
+├── features/     listings (ListingCard, WatchButton), searches (SearchForm, KeywordInput, SearchCommandButton)
+├── hooks/        useSession, useTheme, queries (TanStack Query), usePush
+├── services/     api, storage, push, deepLinks, theme
+└── tests/        jest (deep link, auth Bearer, pendaftaran push, komponen)
+```
+
+Fail `*.web.ts` (`hooks/usePush.web.ts`, `services/notificationsSetup.web.ts`) hanya untuk pratonton web
+yang digunakan bagi semakan visual — push tidak wujud di web.
+
+## 12. Push notification (Phase 3)
+
+```text
+worker → notifications (pending) → scheduler push_loop (setiap MPS_PUSH_INTERVAL_SECONDS)
+       → FCM HTTP v1 → telefon Android → ketik → deep link mpscanner://… → skrin berkaitan
+```
+
+- `modules/notifications/push.py`: `FcmSender` menandatangani JWT akaun servis (RS256), menukarnya kepada
+  token OAuth di `token_uri` (dicache sehingga 60 s sebelum tamat), dan menghantar ke
+  `{MPS_FCM_ENDPOINT}/v1/projects/{project_id}/messages:send`.
+- `modules/notifications/delivery.py`: `deliver_pending` mengambil sehingga `MPS_PUSH_BATCH_SIZE`
+  notifikasi `pending` tertua dengan `FOR UPDATE SKIP LOCKED` (dua pass serentak tidak menghantar dua kali).
+  - Berjaya pada sekurang-kurangnya satu peranti → `sent` + `sent_at`.
+  - Tiada peranti Android, semua token tidak sah, atau lebih lama daripada `MPS_PUSH_MAX_AGE_SECONDS`
+    (lalai 1 jam) → `skipped`.
+  - Ralat sementara (401, 429, 5xx, rangkaian) → kekal `pending`, `delivery_attempts + 1`; selepas
+    `MPS_PUSH_MAX_ATTEMPTS` → `failed`.
+  - `404` / `UNREGISTERED` / `SENDER_ID_MISMATCH` → baris `devices` dipadam.
+- Push hanya aktif apabila `MPS_FCM_CREDENTIALS_FILE` ditetapkan (log `scheduler_started` memaparkan
+  `push_enabled`). Tanpanya, notifikasi kekal dalam inbox aplikasi dan web.

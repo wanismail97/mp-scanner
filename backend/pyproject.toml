@@ -15,7 +15,7 @@ dependencies = [
     "httpx",
     "structlog",
     "argon2-cffi>=25.1.0",
-    "pyjwt>=2.15.1",
+    "pyjwt[crypto]>=2.15.1",
 ]
 
 [dependency-groups]
@@ -24,6 +24,7 @@ dev = [
     "pytest-asyncio",
     "ruff",
     "mypy",
+    "respx>=0.23.1",
 ]
 
 [tool.uv]

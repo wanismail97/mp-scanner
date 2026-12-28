@@ -1,5 +1,5 @@
+import { titleCase } from "@mp-scanner/api-client/format";
 import { type StatusName, statusTone } from "@mp-scanner/ui-tokens";
-import { titleCase } from "~/services/format";
 import { cn } from "./cn";
 
 const toneClass: Record<string, string> = {

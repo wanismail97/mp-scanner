@@ -1,12 +1,15 @@
+import uuid
+
 from fastapi import APIRouter
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from api.dependencies.db import SessionDep
 from api.dependencies.pagination import PaginationDep
 from api.dependencies.user import CurrentUser
 from api.schemas.common import Page
-from api.schemas.notifications import NotificationOut
+from api.schemas.notifications import NotificationOut, ReadAllOut
 from core.enums import NotificationEventType
+from core.errors import NotFound
 from core.models import Notification
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
@@ -39,3 +42,32 @@ async def notification_inbox(
         page_size=paging.page_size,
         total=total,
     )
+
+
+@router.post("/{notification_id}/read", response_model=NotificationOut)
+async def mark_read(
+    notification_id: uuid.UUID, session: SessionDep, user: CurrentUser
+) -> NotificationOut:
+    """Mark one notification as read. Idempotent: keeps the first read time."""
+    row = await session.scalar(
+        select(Notification).where(
+            Notification.id == notification_id, Notification.user_id == user.id
+        )
+    )
+    if row is None:
+        raise NotFound("Notification not found")
+    if row.read_at is None:
+        row.read_at = await session.scalar(select(func.now()))
+        await session.commit()
+    return NotificationOut.model_validate(row)
+
+
+@router.post("/read-all", response_model=ReadAllOut)
+async def mark_all_read(session: SessionDep, user: CurrentUser) -> ReadAllOut:
+    result = await session.execute(
+        update(Notification)
+        .where(Notification.user_id == user.id, Notification.read_at.is_(None))
+        .values(read_at=func.now())
+    )
+    await session.commit()
+    return ReadAllOut(updated=getattr(result, "rowcount", 0) or 0)

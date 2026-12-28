@@ -5,8 +5,8 @@ Mengikut blueprint seksyen 13 dan 16: satu fasa disiapkan dan diuji sebelum fasa
 | Fasa | Status |
 |------|--------|
 | Phase 1 — Core Engine | **Siap** (diluluskan pemilik) |
-| Phase 2 — Web Dashboard | **Siap** (menunggu semakan pemilik) |
-| Phase 3 — Android App | Belum bermula |
+| Phase 2 — Web Dashboard | **Siap** (diluluskan pemilik) |
+| Phase 3 — Android App | **Siap** (menunggu semakan pemilik) |
 | Phase 4 — Automated Marketplace Connectors | Belum bermula |
 | Phase 5 — Intelligence | Belum bermula |
 
@@ -94,6 +94,8 @@ Ujian:
    item Phase 2. Dashboard menggunakan polling (10–30 s). WebSocket/SSE boleh ditambah apabila pemilik bersetuju.
 2. **Web notification** (blueprint 9.2) — notifikasi dipaparkan dalam kad "Alerts" di Overview (dibaca daripada
    inbox). Tiada endpoint "tanda sudah dibaca" dalam blueprint seksyen 10, jadi kiraan "Unread" tidak berkurang.
+   *(Phase 3: endpoint `POST /notifications/{id}/read` dan `/read-all` ditambah untuk Notification Center
+   Android; web belum menggunakannya.)*
    Notifikasi pelayar (Web Push) belum dibina.
 3. **Imej web dan Nginx belum dibina dengan Docker** (tiada daemon). Konfigurasi Nginx diuji dengan Nginx 1.24
    tempatan terhadap build production dan API sebenar; ujian e2e lulus melaluinya.
@@ -102,3 +104,50 @@ Ujian:
 5. **Mock connector** menjana `item_id` daripada keyword + indeks sahaja. Dua carian dengan keyword sama tetapi
    julat harga berbeza berkongsi listing yang sama dan harganya berubah-ubah antara scan. Ini hanya data ujian.
 
+## Phase 3 — Android App
+
+| Item blueprint | Status | Lokasi |
+|----------------|--------|--------|
+| Expo setup | ✅ | `apps/android/` (Expo SDK 58, expo-router, `app.config.ts`, Metro/Babel/Jest config); React tunggal 19.3.0 dalam monorepo (`overrides`) |
+| Authentication | ✅ | `apps/android/app/login.tsx`, `hooks/useSession.tsx`, `services/api.ts` (Bearer token dalam SecureStore) |
+| Dashboard | ✅ | `apps/android/app/(app)/(tabs)/index.tsx` (Home) |
+| Search Manager | ✅ | `app/(app)/scans/new.tsx`, `scans/[id]/edit.tsx`, `features/searches/SearchForm.tsx` (borang 11.4; logik dikongsi dengan web) |
+| My Scans | ✅ | `app/(app)/(tabs)/scans.tsx`, `scans/[id]/index.tsx` (Start / Pause / Resume, sejarah run, padanan, padam) |
+| Listing Discovery | ✅ | `app/(app)/(tabs)/discover.tsx` (penapis carian, susunan newest / deal score, infinite scroll), `listings/[id].tsx` |
+| Watchlist | ✅ | `app/(app)/watchlist.tsx`, `features/listings/WatchButton.tsx` |
+| Push notification | ✅ | Backend: `backend/modules/notifications/{push,delivery}.py`, `push_loop` dalam scheduler, `POST/GET/DELETE /devices`, migration `0003`. Android: `services/push.ts`, `hooks/usePush.ts` |
+| Deep linking | ✅ | Scheme `mpscanner://` (`app.config.ts`), `services/deepLinks.ts`, navigasi apabila notifikasi diketik |
+
+Navigasi Android (11.2): Home, Discover, My Scans, Alerts (Notification Center, dengan lencana belum dibaca),
+Settings.
+
+**Hasil yang disahkan:** pengguna boleh log masuk, mengurus carian (cipta, edit, mula, jeda, sambung, padam),
+melihat padanan dan watchlist, membaca alert (tanda dibaca), dan menerima push. Aliran push diuji hujung ke
+hujung dengan proses sebenar (API, scheduler, worker) dan pelayan FCM tiruan tempatan: scan baharu →
+notifikasi → mesej FCM HTTP v1 dengan token OAuth, deep link dan channel `alerts` → status `sent`.
+
+Ujian:
+
+- Backend: 86 ujian pytest (baharu: `tests/unit/test_push_sender.py`, `tests/integration/test_push.py` —
+  pendaftaran peranti, tanda dibaca, penghantaran, retry/had, token tidak sah dipadam, notifikasi lama
+  dilangkau, pass serentak tidak menghantar dua kali, push loop scheduler).
+- Android (jest-expo): 36 ujian dalam `apps/android/tests/` — deep link, header Bearer dan 401, log masuk,
+  pendaftaran / nyahdaftar push, komponen.
+- `expo export --platform android` menghasilkan bundle Hermes tanpa ralat.
+- Semakan visual dan aliran interaktif (Playwright, viewport Pixel 7) terhadap pratonton web aplikasi dan
+  backend sebenar: log masuk, cipta / edit / mula / jeda scan, ketik alert, watch, tanda semua dibaca,
+  log keluar.
+- Web: Vitest dan Playwright e2e masih lulus selepas logik dikongsi dipindah ke `packages/api-client`.
+
+### Isu yang belum selesai / untuk fasa seterusnya (Phase 3)
+
+1. **Belum diuji pada telefon Android sebenar / FCM sebenar.** Persekitaran ini tiada Android SDK, emulator
+   atau projek Firebase. Untuk menguji: cipta projek Firebase, tambah aplikasi Android `com.mpscanner.app`,
+   letak `google-services.json` dalam `apps/android/`, letak akaun servis dalam `secrets/`, kemudian bina
+   dengan `npx expo run:android` atau EAS Build (lihat README).
+2. **Push memerlukan development build**, bukan Expo Go (token FCM asli).
+3. **Ikon dan splash aplikasi** menggunakan lalai Expo; aset jenama belum disediakan.
+4. **Web belum menggunakan endpoint tanda dibaca** — kiraan "Unread" di Overview web masih tidak berkurang
+   apabila dibaca di web (berkurang apabila dibaca di Android).
+5. **Notifikasi `pending` lama** — apabila push mula diaktifkan, notifikasi `pending` yang berumur kurang
+   daripada `MPS_PUSH_MAX_AGE_SECONDS` (1 jam) akan dihantar; yang lebih lama ditanda `skipped`.

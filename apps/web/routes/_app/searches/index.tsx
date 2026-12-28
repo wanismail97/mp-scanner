@@ -1,3 +1,4 @@
+import { formatDuration, formatRelative } from "@mp-scanner/api-client/format";
 import type { SearchOut } from "@mp-scanner/shared-types";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -13,7 +14,6 @@ import { EmptyState, ErrorState } from "~/components/States";
 import { StatusBadge } from "~/components/StatusBadge";
 import { SearchCommandButton } from "~/features/searches/SearchCommandButton";
 import { searchesQuery } from "~/services/api";
-import { formatDuration, formatRelative } from "~/services/format";
 
 export const Route = createFileRoute("/_app/searches/")({
   validateSearch: z.object({ page: z.number().int().min(1).catch(1).default(1) }),

@@ -29,6 +29,9 @@ export type ConnectorHealthOut = Schemas["ConnectorHealthOut"];
 export type ConnectorTestIn = Schemas["ConnectorTestIn"];
 export type ConnectorTestOut = Schemas["ConnectorTestOut"];
 export type UserOut = Schemas["UserOut"];
+export type DeviceOut = Schemas["DeviceOut"];
+export type DeviceRegister = Schemas["DeviceRegister"];
+export type ReadAllOut = Schemas["ReadAllOut"];
 export type LoginIn = Schemas["LoginIn"];
 export type LoginOut = Schemas["LoginOut"];
 

@@ -1,3 +1,4 @@
+import { formatRelative } from "@mp-scanner/api-client/format";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { buttonClass } from "~/components/Button";
@@ -9,7 +10,6 @@ import { EmptyState, ErrorState } from "~/components/States";
 import { ListingGrid } from "~/features/listings/ListingCard";
 import { RunsTable } from "~/features/runs/RunsTable";
 import { connectorsQuery, listingsQuery, notificationsQuery, runsQuery, searchesQuery } from "~/services/api";
-import { formatRelative } from "~/services/format";
 
 export const Route = createFileRoute("/_app/")({ component: Overview });
 

@@ -1,4 +1,4 @@
-/** Display formatting. Pure functions; no business rules. */
+/** Display formatting shared by web and Android. Pure functions; no business rules. */
 
 const LOCALE = "en-MY";
 
@@ -26,13 +26,19 @@ export function formatDateTime(iso: string | null | undefined): string {
 
 export function formatRelative(iso: string | null | undefined, now: Date = new Date()): string {
   if (!iso) return "—";
+  // Built by hand: Intl.RelativeTimeFormat is not reliably available on Hermes (Android).
   const diff = (new Date(iso).getTime() - now.getTime()) / 1000;
   const abs = Math.abs(diff);
-  const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
   if (abs < 45) return diff >= 0 ? "in a few seconds" : "just now";
-  if (abs < 3600) return rtf.format(Math.round(diff / 60), "minute");
-  if (abs < 86400) return rtf.format(Math.round(diff / 3600), "hour");
-  return rtf.format(Math.round(diff / 86400), "day");
+  const [n, unit] =
+    abs < 3600
+      ? [Math.round(abs / 60), "minute"]
+      : abs < 86400
+        ? [Math.round(abs / 3600), "hour"]
+        : [Math.round(abs / 86400), "day"];
+  if (unit === "day" && n === 1) return diff >= 0 ? "tomorrow" : "yesterday";
+  const label = `${n} ${unit}${n === 1 ? "" : "s"}`;
+  return diff >= 0 ? `in ${label}` : `${label} ago`;
 }
 
 /** 300 -> "5 min", 86400 -> "24 h", 259200 -> "3 days". */

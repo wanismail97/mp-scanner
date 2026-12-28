@@ -19,3 +19,7 @@ class NotificationOut(BaseModel):
     status: str
     created_at: datetime
     read_at: datetime | None
+
+
+class ReadAllOut(BaseModel):
+    updated: int

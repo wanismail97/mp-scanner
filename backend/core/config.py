@@ -49,6 +49,15 @@ class Settings(BaseSettings):
     worker_shutdown_grace_seconds: float = 30.0
     cancel_key_ttl_seconds: int = 86400
 
+    # Push notifications (FCM HTTP v1). Disabled when no service account file is configured.
+    fcm_credentials_file: str | None = None
+    fcm_endpoint: str = "https://fcm.googleapis.com"
+    push_interval_seconds: float = 2.0
+    push_batch_size: int = Field(default=20, ge=1)
+    push_max_attempts: int = Field(default=5, ge=1)
+    push_max_age_seconds: int = 3600
+    push_timeout_seconds: float = 10.0
+
     api_default_page_size: int = Field(default=20, ge=1)
     api_max_page_size: int = Field(default=100, ge=1)
 

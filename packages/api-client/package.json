@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./format": "./src/format.ts",
+    "./search-form": "./src/searchForm.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

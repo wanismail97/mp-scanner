@@ -3,7 +3,7 @@
 Personal marketplace scanner: memantau marketplace mengikut profil carian, mengumpul listing
 yang sepadan ke satu dashboard dan menghasilkan notifikasi.
 
-Status: **Phase 1 — Core Engine** dan **Phase 2 — Web Dashboard** siap. Lihat [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+Status: **Phase 1 — Core Engine**, **Phase 2 — Web Dashboard** dan **Phase 3 — Android App** siap. Lihat [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 
 ## Dokumentasi
 
@@ -29,6 +29,7 @@ backend/
 ├── tests/          unit + integration
 └── main.py         FastAPI app
 apps/web/           Web dashboard (TanStack Start, React, Tailwind CSS)
+apps/android/       Aplikasi Android (React Native + Expo, expo-router)
 packages/
 ├── shared-types/   jenis TypeScript dijana daripada OpenAPI
 ├── api-client/     klien API bertaip (web dan Android)
@@ -104,6 +105,36 @@ npm run build:web           # fail statik dalam apps/web/dist/client
 npm run generate:types      # jana semula packages/shared-types selepas schema API berubah
 ```
 
+### Aplikasi Android
+
+Aplikasi berada dalam `apps/android` (Expo SDK 58). Push memerlukan *development build* (bukan Expo Go).
+
+```bash
+npm install                                  # dari root repo
+npm run dev:android                          # Metro bundler (expo start)
+npm run android -w @mp-scanner/android       # bina dan pasang pada emulator/telefon (perlukan Android SDK)
+npm run export:android                       # bundle JS sahaja (semakan cepat tanpa Android SDK)
+```
+
+Pada skrin log masuk, masukkan alamat server MP Scanner (cth. `https://scanner.contoh.com`, atau
+`http://<IP-LAN>:8080` semasa pembangunan) dan akaun yang dicipta dengan CLI. Alamat lalai boleh
+ditetapkan semasa build dengan `EXPO_PUBLIC_API_URL`.
+
+### Push notification Android (FCM)
+
+1. Cipta projek di Firebase console dan tambah aplikasi Android dengan package `com.mpscanner.app`
+   (atau tetapkan `ANDROID_PACKAGE` semasa build).
+2. Muat turun `google-services.json` ke `apps/android/google-services.json` (atau tetapkan
+   `GOOGLE_SERVICES_JSON=/laluan/ke/fail`). Fail ini tidak di-commit.
+3. Dalam Project settings → Service accounts, jana kunci peribadi (JSON) dan simpan sebagai
+   `secrets/fcm-service-account.json` (folder `secrets/` diabaikan oleh git).
+4. Dalam `.env`: `MPS_FCM_CREDENTIALS_FILE=/run/secrets/mps/fcm-service-account.json`
+   (Docker Compose memasang `./secrets` ke dalam service `scheduler`). Untuk pembangunan tempatan, guna
+   laluan penuh fail tersebut.
+5. Mulakan semula `scheduler`; log `scheduler_started` patut memaparkan `"push_enabled": true`.
+6. Bina aplikasi (`npm run android -w @mp-scanner/android` atau EAS Build), log masuk dan benarkan
+   notifikasi. Status push dipaparkan dalam Settings.
+
 ## Ujian dan semakan
 
 ```bash
@@ -118,7 +149,7 @@ Frontend (dari root repo):
 ```bash
 npm run lint                # Biome
 npm run typecheck
-npm test                    # Vitest: apps/web, packages/api-client, packages/ui-tokens
+npm test                    # Vitest (apps/web, packages/*) dan Jest (apps/android)
 npm run e2e -w @mp-scanner/web   # Playwright; perlukan backend berjalan dan pengguna ujian
 ```
 

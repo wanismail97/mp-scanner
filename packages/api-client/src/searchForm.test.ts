@@ -1,12 +1,6 @@
 import type { SearchOut } from "@mp-scanner/shared-types";
 import { describe, expect, it } from "vitest";
-import {
-  DEFAULT_NOTIFICATIONS,
-  emptyValues,
-  fromSearch,
-  mapFieldErrors,
-  toPayload,
-} from "~/features/searches/formModel";
+import { DEFAULT_NOTIFICATIONS, emptyValues, fromSearch, mapFieldErrors, toPayload } from "./searchForm";
 
 const search: SearchOut = {
   id: "s1",

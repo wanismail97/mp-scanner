@@ -1,7 +1,7 @@
 """Notification engine: stores each event exactly once in the notification inbox.
 
-Delivery channels (FCM push, web realtime, Telegram) are later phases; they will read
-`pending` notifications from this table.
+Rows start `pending`; `modules.notifications.delivery` pushes them to Android devices (FCM).
+Other channels (web realtime, Telegram) are later phases.
 """
 
 import uuid

@@ -13,3 +13,11 @@ dist/
 test-results/
 playwright-report/
 *.tsbuildinfo
+
+# Expo / Android
+.expo/
+apps/android/android/
+apps/android/ios/
+google-services.json
+*.keystore
+secrets/

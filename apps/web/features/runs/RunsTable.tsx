@@ -1,7 +1,7 @@
+import { formatDateTime, formatElapsed } from "@mp-scanner/api-client/format";
 import type { ScanRunHistoryOut, ScanRunOut } from "@mp-scanner/shared-types";
 import { Link } from "@tanstack/react-router";
 import { StatusBadge } from "~/components/StatusBadge";
-import { formatDateTime, formatElapsed } from "~/services/format";
 
 type Run = ScanRunOut & Partial<Pick<ScanRunHistoryOut, "search_id" | "search_name">>;
 
