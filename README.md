@@ -3,7 +3,8 @@
 Personal marketplace scanner: memantau marketplace mengikut profil carian, mengumpul listing
 yang sepadan ke satu dashboard dan menghasilkan notifikasi.
 
-Status: **Phase 1 — Core Engine**, **Phase 2 — Web Dashboard** dan **Phase 3 — Android App** siap. Lihat [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+Status: **Phase 1 — Core Engine**, **Phase 2 — Web Dashboard**, **Phase 3 — Android App** dan
+**Phase 4 — Automated Marketplace Connectors** siap. Lihat [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 
 ## Dokumentasi
 
@@ -50,8 +51,27 @@ docker compose run --rm api python -m core.cli create-user --email anda@contoh.c
 # buka http://localhost:8080 (WEB_PORT) dan log masuk
 ```
 
-Service: `postgres`, `valkey`, `migrate` (sekali jalan), `api`, `scheduler`, `worker-http`, `nginx`
-(dashboard + proxy `/api`).
+Service: `postgres`, `valkey`, `migrate` (sekali jalan), `api`, `scheduler`, `worker-http`,
+`worker-browser` (Playwright + Chromium, untuk Facebook Marketplace), `nginx` (dashboard + proxy `/api`).
+
+### Marketplace connectors (Phase 4)
+
+Connector: Facebook Marketplace, Carousell, Mudah.my, Shopee, Lazada (lihat
+[`docs/CONNECTORS.md`](docs/CONNECTORS.md)). Semuanya **dinyahaktif secara lalai**: aktifkan di
+halaman **Marketplaces** dan **Connectors**, kemudian jalankan **Health check**.
+
+> ⚠️ Parser belum disahkan terhadap laman sebenar. Jika health menunjukkan `degraded`
+> (`no_listings_parsed`), struktur laman mungkin berbeza — URL dan parameter boleh dibetulkan
+> dalam **Connectors → Settings → Connector config**.
+
+Facebook memerlukan sesi akaun anda sendiri: log masuk ke facebook.com dalam pelayar, eksport
+cookie (contoh: sambungan Cookie-Editor → Export → JSON), kemudian tampal di **Connectors →
+Facebook Marketplace → Session**. Cookie `c_user` dan `xs` wajib; ia disimpan tersulit. Apabila
+sesi tamat, connector ditanda `down` (`session_required`) — tampal cookie baharu. Automasi akaun
+peribadi melanggar terma Meta dan akaun mungkin disekat.
+
+Connector tidak memintas sekatan anti-bot (CAPTCHA, challenge). Jika disekat, ia berhenti dan
+melaporkan `blocked`.
 
 ### Pengguna
 
@@ -76,7 +96,12 @@ uv run alembic upgrade head
 uv run uvicorn main:app --reload          # API
 uv run python -m modules.scheduler.main   # scheduler
 uv run python -m workers.main --queue http  # worker
+# browser worker (Facebook): perlukan Playwright + Chromium
+uv sync --extra browser && uv run playwright install chromium
+uv run python -m workers.main --queue browser
 ```
+
+Jika Chromium sudah dipasang di tempat lain, tetapkan `MPS_BROWSER_EXECUTABLE_PATH`.
 
 Contoh (API memerlukan sesi — log masuk dahulu dan simpan cookie):
 

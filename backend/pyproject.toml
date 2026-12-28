@@ -16,6 +16,12 @@ dependencies = [
     "structlog",
     "argon2-cffi>=25.1.0",
     "pyjwt[crypto]>=2.15.1",
+    "selectolax>=1.0.2",
+]
+
+[project.optional-dependencies]
+browser = [
+    "playwright>=1.66.1",
 ]
 
 [dependency-groups]

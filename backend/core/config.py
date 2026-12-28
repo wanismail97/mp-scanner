@@ -58,6 +58,16 @@ class Settings(BaseSettings):
     push_max_age_seconds: int = 3600
     push_timeout_seconds: float = 10.0
 
+    # Marketplace connectors (Phase 4).
+    # Browser worker: path to a Chromium binary; empty = the one installed by `playwright install`.
+    browser_executable_path: str | None = None
+    browser_headless: bool = True
+    # Default User-Agent of HTTP connectors; a connector's `config.user_agent` overrides it.
+    connector_user_agent: str = (
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/131.0.0.0 Safari/537.36"
+    )
+
     api_default_page_size: int = Field(default=20, ge=1)
     api_max_page_size: int = Field(default=100, ge=1)
 

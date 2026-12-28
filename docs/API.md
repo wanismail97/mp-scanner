@@ -66,8 +66,11 @@ Semua endpoint `/api/v1` memerlukan sesi kecuali `POST /auth/login`. Tanpa sesi 
 | DELETE | `/devices/{id}` | Nyahdaftar peranti (204, idempotent; dipanggil semasa log keluar) — Phase 3 |
 | GET | `/marketplaces` | Senarai marketplace |
 | PATCH | `/marketplaces/{id}` | `{"enabled": bool}` — marketplace dinyahaktif tidak boleh dipilih untuk carian baharu dan dilangkau oleh scheduler — Phase 2 |
-| GET | `/connectors` | Senarai connector + metadata (5.4) |
-| PATCH | `/connectors/{id}` | Tetapan operasi: `enabled`, `concurrency` (1–50), `timeout_seconds` (5–3600), `max_attempts` (1–10) — Phase 2 |
+| GET | `/connectors` | Senarai connector + metadata (5.4), `requires_session`, `health_details` (termasuk `reason`), `config` (berkesan) dan `config_overrides` |
+| PATCH | `/connectors/{id}` | Tetapan operasi: `enabled`, `concurrency` (1–50), `timeout_seconds` (5–3600), `max_attempts` (1–10) — Phase 2; `config` (override JSON, disahkan dengan model config connector; `{}` = lalai) — Phase 4 |
+| GET | `/connectors/{id}/session` | Status sesi: `configured`, `cookie_count`, `cookie_names`, `expires_at`, `updated_at` — tiada nilai cookie (Phase 4) |
+| PUT | `/connectors/{id}/session` | `{"cookies": [...] \| {...} \| "a=b; c=d"}` — simpan sesi tersulit; hanya connector `requires_session` (422 jika tidak / cookie wajib tiada) (Phase 4) |
+| DELETE | `/connectors/{id}/session` | Padam sesi (204) (Phase 4) |
 | GET | `/connectors/{id}/health` | Jalankan health check dan simpan status |
 | POST | `/connectors/{id}/test` | Dry-run carian connector (tiada data disimpan) |
 

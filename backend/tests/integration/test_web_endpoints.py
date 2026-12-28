@@ -85,7 +85,7 @@ async def test_update_connector_settings(client: httpx.AsyncClient) -> None:
         {"concurrency": 0},
         {"timeout_seconds": 1},
         {"max_attempts": 11},
-        {"config": {}},
+        {"unknown": 1},
     ]
     for bad in bads:
         assert (await client.patch("/api/v1/connectors/mock", json=bad)).status_code == 422

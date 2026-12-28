@@ -20,8 +20,10 @@ _failures: dict[str, int] = {}
 class MockConnector(BaseConnector):
     metadata: ClassVar[ConnectorMetadata] = METADATA
 
-    def __init__(self, config: dict[str, Any] | None = None) -> None:
-        super().__init__(config)
+    def __init__(
+        self, config: dict[str, Any] | None = None, *, session: dict[str, Any] | None = None
+    ) -> None:
+        super().__init__(config, session=session)
         self._cfg: MockConfig | None = None
 
     async def initialize(self) -> None:

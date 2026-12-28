@@ -11,7 +11,7 @@ Sumber keperluan: [`PRD.md`](PRD.md) (Master Blueprint v1.1).
 | `api`         | `uvicorn main:app`                                | REST API `/api/v1`, `/healthz` |
 | `scheduler`   | `python -m modules.scheduler.main`                | Cipta scan run mengikut jadual, recovery, expiry; hantar push FCM (Phase 3) |
 | `worker-http` | `python -m workers.main --queue http`             | Jalankan connector bukan-browser dan pipeline listing |
-| `worker-browser` | `python -m workers.main --queue browser`       | Disediakan dalam kod; service Docker ditambah dalam Phase 4 |
+| `worker-browser` | `python -m workers.main --queue browser`       | Jalankan connector `browser` (Facebook) dengan Playwright Chromium; imej `infrastructure/docker/browser-worker.Dockerfile`, `shm_size` 1 GB |
 | `postgres`    | PostgreSQL 16                                     | Data kekal |
 | `valkey`      | Valkey 8 (AOF aktif)                              | Queue, delayed retry, concurrency lease, isyarat batal, had cubaan login |
 | `nginx`       | Nginx 1.27 (imej `web.Dockerfile`)                | Hidang web dashboard (SPA statik) dan proxy `/api`, `/healthz` ke `api` |
@@ -199,3 +199,14 @@ worker → notifications (pending) → scheduler push_loop (setiap MPS_PUSH_INTE
   - `404` / `UNREGISTERED` / `SENDER_ID_MISMATCH` → baris `devices` dipadam.
 - Push hanya aktif apabila `MPS_FCM_CREDENTIALS_FILE` ditetapkan (log `scheduler_started` memaparkan
   `push_enabled`). Tanpanya, notifikasi kekal dalam inbox aplikasi dan web.
+
+## Connector marketplace (Phase 4)
+
+- Connector HTTP (Carousell, Mudah, Shopee, Lazada) menggunakan `HttpFetcher` (httpx) dengan had
+  kadar per connector, retry segera untuk ralat rangkaian / 5xx, dan pemetaan status kepada ralat
+  connector. Connector browser (Facebook) membuka Chromium dengan cookie sesi pemilik.
+- Sebelum menjalankan connector `requires_session`, worker memuatkan dan menyahsulit sesi daripada
+  `connector_sessions`; sesi tiada / tamat → `SessionRequired`.
+- `Blocked` dan `SessionRequired` tidak diulang. Worker menanda connector `down` dengan
+  `health_details.reason`, dan notifikasi `connector_error` dicipta seperti kegagalan lain.
+- Tiada pintasan anti-bot (CAPTCHA, stealth, proxy). Lihat `docs/CONNECTORS.md`.

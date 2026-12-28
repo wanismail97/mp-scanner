@@ -106,6 +106,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connectors/{connector_id}/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Connector Session */
+        get: operations["get_connector_session_api_v1_connectors__connector_id__session_get"];
+        /**
+         * Put Connector Session
+         * @description Store the owner's session cookies (encrypted) for a connector that requires a login.
+         */
+        put: operations["put_connector_session_api_v1_connectors__connector_id__session_put"];
+        post?: never;
+        /** Delete Connector Session */
+        delete: operations["delete_connector_session_api_v1_connectors__connector_id__session_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/connectors/{connector_id}/test": {
         parameters: {
             query?: never;
@@ -492,10 +514,22 @@ export interface components {
             available: boolean;
             /** Concurrency */
             concurrency: number;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Config Overrides */
+            config_overrides: {
+                [key: string]: unknown;
+            };
             /** Enabled */
             enabled: boolean;
             /** Execution Strategy */
             execution_strategy: string;
+            /** Health Details */
+            health_details: {
+                [key: string]: unknown;
+            };
             /** Health Status */
             health_status: string;
             /** Id */
@@ -508,6 +542,8 @@ export interface components {
             max_attempts: number;
             /** Name */
             name: string;
+            /** Requires Session */
+            requires_session: boolean;
             /** Supports Listing Details */
             supports_listing_details: boolean;
             /** Supports Location Filter */
@@ -520,6 +556,40 @@ export interface components {
             supports_search: boolean;
             /** Timeout Seconds */
             timeout_seconds: number;
+        };
+        /**
+         * ConnectorSessionIn
+         * @description Cookies of the owner's logged-in browser session.
+         *
+         *     `cookies`: a list of cookie objects as exported by a browser extension (Cookie-Editor:
+         *     name, value, domain, path, expirationDate, httpOnly, secure, sameSite), a Playwright
+         *     `storage_state` object, or a `Cookie` header string.
+         */
+        ConnectorSessionIn: {
+            /** Cookies */
+            cookies: {
+                [key: string]: unknown;
+            }[] | {
+                [key: string]: unknown;
+            } | string;
+        };
+        /**
+         * ConnectorSessionOut
+         * @description Session status. Cookie values are never returned.
+         */
+        ConnectorSessionOut: {
+            /** Configured */
+            configured: boolean;
+            /** Connector Id */
+            connector_id: string;
+            /** Cookie Count */
+            cookie_count: number;
+            /** Cookie Names */
+            cookie_names: string[];
+            /** Expires At */
+            expires_at: string | null;
+            /** Updated At */
+            updated_at: string | null;
         };
         /** ConnectorTestIn */
         ConnectorTestIn: {
@@ -565,6 +635,10 @@ export interface components {
         ConnectorUpdate: {
             /** Concurrency */
             concurrency?: number | null;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            } | null;
             /** Enabled */
             enabled?: boolean | null;
             /** Max Attempts */
@@ -1399,6 +1473,101 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConnectorHealthOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_connector_session_api_v1_connectors__connector_id__session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connector_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorSessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_connector_session_api_v1_connectors__connector_id__session_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connector_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorSessionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorSessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_connector_session_api_v1_connectors__connector_id__session_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connector_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

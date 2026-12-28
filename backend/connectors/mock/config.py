@@ -30,6 +30,7 @@ METADATA = ConnectorMetadata(
     default_concurrency=2,
     default_timeout_seconds=30,
     default_max_attempts=3,
+    enabled_by_default=True,
 )
 
 

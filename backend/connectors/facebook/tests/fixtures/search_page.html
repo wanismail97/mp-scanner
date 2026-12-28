@@ -1,0 +1,10 @@
+<!-- SYNTHETIC fixture: expected structure, not captured from the live site. --><!DOCTYPE html><html><head><title>Marketplace</title></head><body>
+<div role="main">Marketplace search</div>
+<script type="application/json" data-sjs>{"require": [["ScheduledServerJS", "handle", null, [{"__bbox": {"result": {"data": {"marketplace_search": {"feed_units": {"edges": [{"node": {"listing": {"__typename": "GroupCommerceProductItem", "id": "900000000000001", "marketplace_listing_title": "iPhone 15 Pro 256GB", "is_sold": false, "is_hidden": false, "listing_price": {"amount": "4300.00", "formatted_amount": "RM4300.00", "currency": "MYR"}, "location": {"reverse_geocode": {"city": "Alor Setar", "state": "Kedah"}}, "primary_listing_photo": {"image": {"uri": "https://scontent.example/900000000000001.jpg"}}, "marketplace_listing_seller": {"name": "Seller 900000000000001"}}}}, {"node": {"listing": {"__typename": "GroupCommerceProductItem", "id": "900000000000002", "marketplace_listing_title": "iPhone 15 Pro sold", "is_sold": true, "is_hidden": false, "listing_price": {"amount": "3000.00", "formatted_amount": "RM3000.00", "currency": "MYR"}, "location": {"reverse_geocode": {"city": "Sungai Petani", "state": "Kedah"}}, "primary_listing_photo": {"image": {"uri": "https://scontent.example/900000000000002.jpg"}}, "marketplace_listing_seller": {"name": "Seller 900000000000002"}}}}]}}}}}}]]]}</script>
+<script>
+  // Simulates the GraphQL request Facebook makes when the user scrolls.
+  window.addEventListener('wheel', () => {
+    if (window.__loaded) return; window.__loaded = true;
+    fetch('/api/graphql/', {method: 'POST', body: 'q=more'});
+  });
+</script></body></html>

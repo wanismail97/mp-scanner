@@ -6,8 +6,8 @@ Mengikut blueprint seksyen 13 dan 16: satu fasa disiapkan dan diuji sebelum fasa
 |------|--------|
 | Phase 1 — Core Engine | **Siap** (diluluskan pemilik) |
 | Phase 2 — Web Dashboard | **Siap** (diluluskan pemilik) |
-| Phase 3 — Android App | **Siap** (menunggu semakan pemilik) |
-| Phase 4 — Automated Marketplace Connectors | Belum bermula |
+| Phase 3 — Android App | **Siap** (diluluskan pemilik) |
+| Phase 4 — Automated Marketplace Connectors | **Siap** (menunggu semakan pemilik; belum disahkan terhadap laman sebenar) |
 | Phase 5 — Intelligence | Belum bermula |
 
 ## Phase 1 — Core Engine
@@ -55,7 +55,7 @@ Android dan Web (push notification, pengurusan melalui UI) ialah Phase 2 dan 3.
 
 1. ~~**Authentication**~~ — siap dalam Phase 2.
 2. **Penghantaran notifikasi** (FCM, web realtime WebSocket/SSE, Telegram) — Phase 2/3/5. Phase 1 hanya menyimpan event dalam inbox (`status = pending`).
-3. **Browser worker** — kod routing dan `--queue browser` sedia; service `worker-browser` (Playwright + Chromium) serta `backend/browser/` ditambah dalam Phase 4 bersama connector pertama yang memerlukannya.
+3. **Browser worker** — kod routing dan `--queue browser` sedia; service `worker-browser` (Playwright + Chromium) ditambah dalam Phase 4 (runtime dalam `backend/connectors/base/browser.py`).
 4. **Deployment penuh** — ~~Nginx dan web~~ (siap dalam Phase 2); backup automatik PostgreSQL dan monitoring CPU/RAM/storage belum disediakan (blueprint 15). Docker Compose Phase 1 sudah ada health check, restart policy, resource limit, log rotation, persistent volume dan konfigurasi environment.
 5. **Docker image belum dibina dalam persekitaran pembangunan ini** (tiada Docker daemon). `docker compose config` sah; service diuji sebagai proses biasa terhadap PostgreSQL 16 dan pelayan serasi Redis/Valkey.
 6. **Ujian integrasi dijalankan terhadap Redis 7** (protokol serasi Valkey) kerana binari Valkey tiada dalam persekitaran ini.
@@ -151,3 +151,48 @@ Ujian:
    apabila dibaca di web (berkurang apabila dibaca di Android).
 5. **Notifikasi `pending` lama** — apabila push mula diaktifkan, notifikasi `pending` yang berumur kurang
    daripada `MPS_PUSH_MAX_AGE_SECONDS` (1 jam) akan dihantar; yang lebih lama ditanda `skipped`.
+
+## Phase 4 — Automated Marketplace Connectors
+
+Urutan blueprint: Facebook Marketplace, Carousell, Mudah.my, Shopee, Lazada. Pemilik memilih:
+bina tanpa pengesahan laman sebenar (container tiada akses), Facebook menggunakan sesi akaun
+pemilik sendiri, kesemua lima dibina sekaligus.
+
+| Keperluan blueprint | Facebook | Carousell | Mudah | Shopee | Lazada |
+|---------------------|----------|-----------|-------|--------|--------|
+| Search flow | Playwright, scroll + GraphQL | `/search/{q}` | `/{region}/for-sale` | API `search_items` | `/catalog/?ajax=true` |
+| Listing parser | JSON terbenam + `/api/graphql/` | `initialState` / JSON / pautan | `__NEXT_DATA__` / JSON / JSON-LD / pautan | JSON | JSON `mods.listItems` |
+| Normalized output | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Pagination | scroll (`max_scrolls`) | — (1 halaman) | `o={page}` | `newest` offset | `page` |
+| Penapis lokasi | slug bandar + radius | — | region | `locations` | — |
+| Penapis harga | `minPrice` / `maxPrice` | `price_start` / `price_end` | boleh dikonfigurasi (lalai tiada) | `price_min` / `price_max` | `price=min-max` |
+| Error handling | `SessionRequired`, `Blocked` (checkpoint) | status + challenge | status + challenge | kod `error` → `Blocked` | halaman punish → `Blocked` |
+| Retry policy | 2 cubaan | 3 + retry segera | 3 + retry segera | 2 + retry segera | 2 + retry segera |
+| Integration tests | browser sebenar vs pelayan tiruan; worker browser hujung-ke-hujung | respx | respx; scan hujung-ke-hujung; sekatan | respx | respx |
+| Health check | carian sebenar; tanpa sesi → `session_required` | carian sebenar | carian sebenar | carian sebenar | carian sebenar |
+
+Infrastruktur: `connectors/base/{http,http_connector,extract,browser}.py`, `connectors/sessions.py`,
+ralat `Blocked` / `SessionRequired`, `requires_session`, worker menanda connector `down`,
+API sesi dan config (`/connectors/{id}/session`, `PATCH /connectors/{id}` `config`), panel
+Session dan editor config di halaman Connectors web, `worker-browser` dalam Docker Compose.
+
+**Hasil:** connector boleh digunakan oleh scheduler dan worker melalui interface standard —
+disahkan dengan scan hujung-ke-hujung (Mudah melalui queue `http`; Facebook melalui queue
+`browser` dengan Chromium sebenar dan pelayan marketplace tiruan tempatan).
+
+Ujian: backend 144 pytest (baharu: `tests/unit/test_connector_base.py`,
+`connectors/*/tests/`, `tests/integration/test_connectors_phase4.py`); web Vitest
+`tests/unit/ConnectorCard.test.tsx`.
+
+### Isu yang belum selesai (Phase 4)
+
+1. **Belum disahkan terhadap laman sebenar.** Parser dan URL berdasarkan pengetahuan umum dan
+   fixture sintetik. Langkah pengesahan: aktifkan connector, jalankan Health check dan Test di
+   halaman Connectors; jika `degraded`, laraskan config atau kongsi HTML / JSON sebenar (tanpa
+   data peribadi) untuk pembetulan parser.
+2. **Shopee dan Lazada** lazimnya menyekat permintaan automatik tanpa pengesahan pelayar; dijangka
+   kerap `blocked`. Tiada pintasan akan dibina.
+3. **Imej Docker `worker-browser` belum dibina** dalam persekitaran ini (tiada daemon Docker);
+   `docker compose config` sah.
+4. **Facebook**: sesi perlu diperbaharui secara manual apabila tamat; risiko sekatan akaun.
+5. **Mudah**: nama parameter harga belum diketahui, jadi tidak dihantar (matcher tetap menapis).

@@ -1,15 +1,33 @@
 import { fieldErrors, unwrap } from "@mp-scanner/api-client";
 import { formatRelative } from "@mp-scanner/api-client/format";
 import type { ConnectorOut, ConnectorTestOut } from "@mp-scanner/shared-types";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Button } from "~/components/Button";
 import { Card } from "~/components/Card";
-import { Field, Input, Toggle } from "~/components/Field";
+import { Field, Input, Textarea, Toggle } from "~/components/Field";
 import { Icon } from "~/components/Icon";
 import { Price } from "~/components/Price";
 import { StatusBadge } from "~/components/StatusBadge";
 import { api, keys } from "~/services/api";
+
+const HEALTH_REASONS: Record<string, string> = {
+  blocked: "Blocked by the marketplace (challenge or access denied). Scans stop until it clears.",
+  session_required: "Login session missing or expired. Paste fresh cookies in Session.",
+  no_listings_parsed: "Search returned no recognisable listings. The page layout may have changed.",
+  normalize_failed: "Listings were found but could not be normalized.",
+  error: "The last check failed.",
+};
+
+/** Parse the config editor text; `{}` (or empty) resets to defaults. */
+export function parseConfigText(text: string): Record<string, unknown> {
+  if (!text.trim()) return {};
+  const value: unknown = JSON.parse(text);
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Config must be a JSON object");
+  }
+  return value as Record<string, unknown>;
+}
 
 const CAPABILITIES: [keyof ConnectorOut, string][] = [
   ["supports_search", "Search"],
@@ -24,8 +42,13 @@ function Settings({ connector, onDone }: { connector: ConnectorOut; onDone: () =
   const [concurrency, setConcurrency] = useState(String(connector.concurrency));
   const [timeout, setTimeoutValue] = useState(String(connector.timeout_seconds));
   const [attempts, setAttempts] = useState(String(connector.max_attempts));
+  const overrides = connector.config_overrides;
+  const [configText, setConfigText] = useState(
+    Object.keys(overrides).length ? JSON.stringify(overrides, null, 2) : "",
+  );
+  const [configError, setConfigError] = useState<string | null>(null);
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (config: Record<string, unknown>) =>
       unwrap(
         api.PATCH("/api/v1/connectors/{connector_id}", {
           params: { path: { connector_id: connector.id } },
@@ -33,6 +56,7 @@ function Settings({ connector, onDone }: { connector: ConnectorOut; onDone: () =
             concurrency: Number(concurrency),
             timeout_seconds: Number(timeout),
             max_attempts: Number(attempts),
+            config,
           },
         }),
       ),
@@ -44,7 +68,15 @@ function Settings({ connector, onDone }: { connector: ConnectorOut; onDone: () =
   const errors = fieldErrors(save.error);
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate();
+    let config: Record<string, unknown>;
+    try {
+      config = parseConfigText(configText);
+    } catch (err) {
+      setConfigError(err instanceof Error ? err.message : "Invalid JSON");
+      return;
+    }
+    setConfigError(null);
+    save.mutate(config);
   }
   return (
     <form onSubmit={submit} className="border-t border-line px-4 py-4" noValidate>
@@ -86,12 +118,139 @@ function Settings({ connector, onDone }: { connector: ConnectorOut; onDone: () =
           )}
         </Field>
       </div>
+      <div className="mt-3">
+        <Field
+          label="Connector config (JSON overrides)"
+          hint="Only keys that differ from the defaults. Leave empty to use defaults."
+          error={configError ?? (save.error && !Object.keys(errors).length ? save.error.message : undefined)}
+        >
+          {(id, invalid) => (
+            <Textarea
+              id={id}
+              aria-invalid={invalid}
+              rows={5}
+              spellCheck={false}
+              className="font-mono text-xs"
+              placeholder='{"max_pages": 3}'
+              value={configText}
+              onChange={(e) => setConfigText(e.target.value)}
+            />
+          )}
+        </Field>
+        <details className="mt-2 text-xs text-muted">
+          <summary className="cursor-pointer select-none">Effective config</summary>
+          <pre className="mt-2 overflow-x-auto rounded-md bg-raised p-3 font-mono">
+            {JSON.stringify(connector.config, null, 2)}
+          </pre>
+        </details>
+      </div>
       <div className="mt-3 flex justify-end gap-2">
         <Button size="sm" variant="ghost" onClick={onDone}>
           Cancel
         </Button>
         <Button size="sm" type="submit" variant="primary" loading={save.isPending}>
           Save
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function SessionPanel({ connectorId }: { connectorId: string }) {
+  const queryClient = useQueryClient();
+  const key = [...keys.connectors, connectorId, "session"];
+  const session = useQuery({
+    queryKey: key,
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/connectors/{connector_id}/session", {
+          params: { path: { connector_id: connectorId } },
+        }),
+      ),
+  });
+  const [text, setText] = useState("");
+  const [parseError, setParseError] = useState<string | null>(null);
+  const onSaved = () => {
+    queryClient.invalidateQueries({ queryKey: keys.connectors });
+    setText("");
+  };
+  const save = useMutation({
+    mutationFn: (cookies: string | Record<string, unknown> | Record<string, unknown>[]) =>
+      unwrap(
+        api.PUT("/api/v1/connectors/{connector_id}/session", {
+          params: { path: { connector_id: connectorId } },
+          body: { cookies },
+        }),
+      ),
+    onSuccess: onSaved,
+  });
+  const remove = useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.DELETE("/api/v1/connectors/{connector_id}/session", {
+          params: { path: { connector_id: connectorId } },
+        }),
+      ),
+    onSuccess: onSaved,
+  });
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const raw = text.trim();
+    let cookies: string | Record<string, unknown> | Record<string, unknown>[] = raw;
+    if (raw.startsWith("[") || raw.startsWith("{")) {
+      try {
+        cookies = JSON.parse(raw);
+      } catch {
+        setParseError("Not valid JSON. Paste the exported cookie list or a Cookie header.");
+        return;
+      }
+    }
+    setParseError(null);
+    save.mutate(cookies);
+  }
+  const s = session.data;
+  return (
+    <form onSubmit={submit} className="border-t border-line px-4 py-4" noValidate>
+      <p className="text-xs text-muted">
+        {s?.configured ? (
+          <>
+            Session stored (encrypted) · <span className="num">{s.cookie_count}</span> cookies (
+            {s.cookie_names.join(", ")}) · updated {formatRelative(s.updated_at)}
+            {s.expires_at && <> · expires {new Date(s.expires_at).toLocaleDateString()}</>}
+          </>
+        ) : (
+          "No session stored. Scans for this connector fail until one is added."
+        )}
+      </p>
+      <div className="mt-3">
+        <Field
+          label="Cookies"
+          hint="Export from your logged-in browser (e.g. Cookie-Editor → Export JSON) or paste a Cookie header. Values are never shown again."
+          error={parseError ?? save.error?.message}
+        >
+          {(id, invalid) => (
+            <Textarea
+              id={id}
+              aria-invalid={invalid}
+              rows={4}
+              spellCheck={false}
+              autoComplete="off"
+              className="font-mono text-xs"
+              placeholder='[{"name": "c_user", "value": "…", "domain": ".facebook.com"}, …]'
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          )}
+        </Field>
+      </div>
+      <div className="mt-3 flex justify-end gap-2">
+        {s?.configured && (
+          <Button size="sm" variant="ghost" loading={remove.isPending} onClick={() => remove.mutate()}>
+            Remove session
+          </Button>
+        )}
+        <Button size="sm" type="submit" variant="primary" loading={save.isPending} disabled={!text.trim()}>
+          Save session
         </Button>
       </div>
     </form>
@@ -160,7 +319,7 @@ function TestPanel({ connectorId }: { connectorId: string }) {
 
 export function ConnectorCard({ connector: c }: { connector: ConnectorOut }) {
   const queryClient = useQueryClient();
-  const [panel, setPanel] = useState<"settings" | "test" | null>(null);
+  const [panel, setPanel] = useState<"settings" | "test" | "session" | null>(null);
   const health = useMutation({
     mutationFn: () =>
       unwrap(
@@ -179,6 +338,7 @@ export function ConnectorCard({ connector: c }: { connector: ConnectorOut }) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.connectors }),
   });
   const status = !c.available ? "unavailable" : c.enabled ? c.health_status : "disabled";
+  const reason = typeof c.health_details.reason === "string" ? c.health_details.reason : null;
 
   return (
     <Card className="animate-in">
@@ -191,6 +351,9 @@ export function ConnectorCard({ connector: c }: { connector: ConnectorOut }) {
           <p className="mt-1 text-xs text-muted">
             {c.marketplace_id} · {c.execution_strategy} · checked {formatRelative(c.last_health_check_at)}
           </p>
+          {c.enabled && reason && c.health_status !== "ready" && (
+            <p className="mt-1 text-xs text-warning">{HEALTH_REASONS[reason] ?? reason}</p>
+          )}
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {CAPABILITIES.map(([key, label]) => (
               <span
@@ -239,6 +402,11 @@ export function ConnectorCard({ connector: c }: { connector: ConnectorOut }) {
         >
           <Icon name="play" className="size-3.5" /> Test
         </Button>
+        {c.requires_session && (
+          <Button size="sm" variant="ghost" onClick={() => setPanel(panel === "session" ? null : "session")}>
+            <Icon name="key" className="size-3.5" /> Session
+          </Button>
+        )}
         <Button size="sm" variant="ghost" onClick={() => setPanel(panel === "settings" ? null : "settings")}>
           <Icon name="settings" className="size-3.5" /> Settings
         </Button>
@@ -253,6 +421,7 @@ export function ConnectorCard({ connector: c }: { connector: ConnectorOut }) {
       )}
       {panel === "settings" && <Settings connector={c} onDone={() => setPanel(null)} />}
       {panel === "test" && <TestPanel connectorId={c.id} />}
+      {panel === "session" && <SessionPanel connectorId={c.id} />}
     </Card>
   );
 }

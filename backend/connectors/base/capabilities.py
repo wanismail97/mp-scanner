@@ -13,6 +13,8 @@ class ConnectorCapabilities(BaseModel):
     supports_price_tracking: bool = False
     supports_location_filter: bool = False
     supports_pagination: bool = False
+    # Needs a user-provided session (cookies) stored with PUT /connectors/{id}/session.
+    requires_session: bool = False
 
 
 class ConnectorMetadata(BaseModel):
@@ -28,3 +30,5 @@ class ConnectorMetadata(BaseModel):
     default_concurrency: int = 1
     default_timeout_seconds: int = 120
     default_max_attempts: int = 3
+    # Real marketplaces start disabled: the owner enables them on the Marketplaces/Connectors pages.
+    enabled_by_default: bool = False

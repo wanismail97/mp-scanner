@@ -42,6 +42,16 @@
             "title": "Concurrency",
             "type": "integer"
           },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "config_overrides": {
+            "additionalProperties": true,
+            "title": "Config Overrides",
+            "type": "object"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -49,6 +59,11 @@
           "execution_strategy": {
             "title": "Execution Strategy",
             "type": "string"
+          },
+          "health_details": {
+            "additionalProperties": true,
+            "title": "Health Details",
+            "type": "object"
           },
           "health_status": {
             "title": "Health Status",
@@ -81,6 +96,10 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "requires_session": {
+            "title": "Requires Session",
+            "type": "boolean"
           },
           "supports_listing_details": {
             "title": "Supports Listing Details",
@@ -119,13 +138,105 @@
           "supports_price_tracking",
           "supports_location_filter",
           "supports_pagination",
+          "requires_session",
           "concurrency",
           "timeout_seconds",
           "max_attempts",
           "health_status",
-          "last_health_check_at"
+          "health_details",
+          "last_health_check_at",
+          "config",
+          "config_overrides"
         ],
         "title": "ConnectorOut",
+        "type": "object"
+      },
+      "ConnectorSessionIn": {
+        "additionalProperties": false,
+        "description": "Cookies of the owner's logged-in browser session.\n\n`cookies`: a list of cookie objects as exported by a browser extension (Cookie-Editor:\nname, value, domain, path, expirationDate, httpOnly, secure, sameSite), a Playwright\n`storage_state` object, or a `Cookie` header string.",
+        "properties": {
+          "cookies": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Cookies"
+          }
+        },
+        "required": [
+          "cookies"
+        ],
+        "title": "ConnectorSessionIn",
+        "type": "object"
+      },
+      "ConnectorSessionOut": {
+        "description": "Session status. Cookie values are never returned.",
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "connector_id": {
+            "title": "Connector Id",
+            "type": "string"
+          },
+          "cookie_count": {
+            "title": "Cookie Count",
+            "type": "integer"
+          },
+          "cookie_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cookie Names",
+            "type": "array"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "connector_id",
+          "configured",
+          "cookie_count",
+          "cookie_names",
+          "expires_at",
+          "updated_at"
+        ],
+        "title": "ConnectorSessionOut",
         "type": "object"
       },
       "ConnectorTestIn": {
@@ -277,6 +388,18 @@
               }
             ],
             "title": "Concurrency"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config"
           },
           "enabled": {
             "anyOf": [
@@ -2651,6 +2774,132 @@
           }
         },
         "summary": "Connector Health",
+        "tags": [
+          "connectors"
+        ]
+      }
+    },
+    "/api/v1/connectors/{connector_id}/session": {
+      "delete": {
+        "operationId": "delete_connector_session_api_v1_connectors__connector_id__session_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Connector Session",
+        "tags": [
+          "connectors"
+        ]
+      },
+      "get": {
+        "operationId": "get_connector_session_api_v1_connectors__connector_id__session_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorSessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Connector Session",
+        "tags": [
+          "connectors"
+        ]
+      },
+      "put": {
+        "description": "Store the owner's session cookies (encrypted) for a connector that requires a login.",
+        "operationId": "put_connector_session_api_v1_connectors__connector_id__session_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectorSessionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorSessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Connector Session",
         "tags": [
           "connectors"
         ]

@@ -37,7 +37,7 @@ Migration: `0001_initial_schema`, `0002_user_authentication` (Phase 2).
 | `listing_matches` | `listing_id`, `search_profile_id`, `scan_run_id`, `deal_score`, `score_breakdown`, `last_price`, `last_content_hash`, `first_matched_at`, `last_matched_at` | Unik per (listing, profil) |
 | `notifications` | `user_id`, `search_profile_id`, `listing_id`, `scan_run_id`, `event_type`, `event_key` (unik), `title`, `body`, `payload`, `status` (`pending` / `sent` / `skipped` / `failed`), `delivery_attempts`, `created_at`, `sent_at`, `read_at` | Inbox + dedup (9.3); partial index `ix_notifications_pending` pada `created_at WHERE status='pending'` untuk penghantaran push |
 | `watchlists` | `user_id`, `listing_id`, `note` | Unik per (user, listing) |
-| `connector_sessions` | `connector_id`, `session_metadata`, `expires_at` | Untuk connector yang memerlukan sesi (Phase 4) |
+| `connector_sessions` | `connector_id`, `session_metadata`, `expires_at` | Sesi log masuk connector (Phase 4). Satu baris per connector. `session_metadata = {"v": 1, "ciphertext", "cookie_names", "cookie_count"}` — cookie disulitkan (Fernet, kunci HKDF daripada `MPS_AUTH_SECRET_KEY`); nilai tidak pernah disimpan dalam teks biasa |
 | `scan_errors` | `scan_run_id`, `connector_id`, `attempt`, `error_type`, `message`, `details`, `retryable` | Setiap kegagalan / listing tidak sah |
 
 ## Kekangan penting

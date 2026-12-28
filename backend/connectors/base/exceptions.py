@@ -41,5 +41,17 @@ class ConfigurationError(ConnectorError):
     """The connector is misconfigured; retrying will not help."""
 
 
+class Blocked(ConnectorError):
+    """The marketplace refused access (anti-bot challenge, CAPTCHA, access denied).
+
+    Not retried within the scan: retrying quickly makes blocks worse. The connector's health
+    is set to `down` with reason `blocked`. MP Scanner never tries to bypass such checks.
+    """
+
+
+class SessionRequired(ConnectorError):
+    """The connector needs a valid logged-in session (missing, expired or rejected)."""
+
+
 class ConnectorNotFound(ConnectorError):
     pass
