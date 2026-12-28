@@ -2,6 +2,7 @@
 import { createApiClient, unwrap } from "@mp-scanner/api-client";
 import type {
   ConnectorOut,
+  FeaturesOut,
   ListingDetailOut,
   ListingOut,
   MarketplaceOut,
@@ -10,6 +11,8 @@ import type {
   ScanRunHistoryOut,
   ScanRunOut,
   SearchOut,
+  TelegramSettingsOut,
+  TemplateOut,
   UserOut,
   WatchlistItemOut,
 } from "@mp-scanner/shared-types";
@@ -29,6 +32,10 @@ export const keys = {
   notifications: (p: object = {}) => ["notifications", p] as const,
   marketplaces: ["marketplaces"] as const,
   connectors: ["connectors"] as const,
+  features: ["features"] as const,
+  templates: ["templates"] as const,
+  telegram: ["settings", "telegram"] as const,
+  compare: (ids: string[]) => ["listings", "compare", ids] as const,
 };
 
 export interface PageParams {
@@ -121,3 +128,27 @@ export const connectorsQuery = queryOptions({
   queryKey: keys.connectors,
   queryFn: (): Promise<ConnectorOut[]> => unwrap(api.GET("/api/v1/connectors")),
 });
+
+/** Optional server features (Phase 5): Telegram delivery and AI keyword suggestions. */
+export const featuresQuery = queryOptions({
+  queryKey: keys.features,
+  queryFn: (): Promise<FeaturesOut> => unwrap(api.GET("/api/v1/features")),
+  staleTime: 5 * 60_000,
+});
+
+export const templatesQuery = queryOptions({
+  queryKey: keys.templates,
+  queryFn: (): Promise<TemplateOut[]> => unwrap(api.GET("/api/v1/templates")),
+});
+
+export const telegramQuery = queryOptions({
+  queryKey: keys.telegram,
+  queryFn: (): Promise<TelegramSettingsOut> => unwrap(api.GET("/api/v1/settings/telegram")),
+});
+
+export const compareQuery = (ids: string[]) =>
+  queryOptions({
+    queryKey: keys.compare(ids),
+    queryFn: (): Promise<ListingDetailOut[]> =>
+      unwrap(api.GET("/api/v1/listings/compare", { params: { query: { ids } } })),
+  });

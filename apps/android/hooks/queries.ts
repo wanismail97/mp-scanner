@@ -1,6 +1,11 @@
 /** TanStack Query definitions for the app. All data comes from the API (blueprint 16). */
 import { unwrap } from "@mp-scanner/api-client";
-import type { SearchCreate, SearchOut } from "@mp-scanner/shared-types";
+import type {
+  KeywordSuggestionsIn,
+  SearchCreate,
+  SearchOut,
+  TelegramSettingsIn,
+} from "@mp-scanner/shared-types";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useApi } from "./useSession";
 
@@ -216,5 +221,86 @@ export function useMarkAllRead() {
   return useMutation({
     mutationFn: () => unwrap(api.POST("/api/v1/notifications/read-all")),
     onSettled: () => qc.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+}
+
+/* ---------- Phase 5: intelligence ---------- */
+
+/** Optional server features: Telegram delivery and AI keyword suggestions. */
+export function useFeatures() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["features"],
+    queryFn: () => unwrap(api.GET("/api/v1/features")),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useCompareListings(ids: string[]) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["listings", "compare", ids],
+    queryFn: () => unwrap(api.GET("/api/v1/listings/compare", { params: { query: { ids } } })),
+    enabled: ids.length >= 2,
+  });
+}
+
+export function useTemplates() {
+  const api = useApi();
+  return useQuery({ queryKey: ["templates"], queryFn: () => unwrap(api.GET("/api/v1/templates")) });
+}
+
+export function useSaveTemplate() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ searchId, name }: { searchId: string; name: string }) =>
+      unwrap(
+        api.POST("/api/v1/searches/{search_id}/template", {
+          params: { path: { search_id: searchId } },
+          body: { name },
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["templates"] }),
+  });
+}
+
+export function useDeleteTemplate() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(api.DELETE("/api/v1/templates/{template_id}", { params: { path: { template_id: id } } })),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["templates"] }),
+  });
+}
+
+export function useTelegramSettings() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["settings", "telegram"],
+    queryFn: () => unwrap(api.GET("/api/v1/settings/telegram")),
+  });
+}
+
+export function useSaveTelegram() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: TelegramSettingsIn) => unwrap(api.PUT("/api/v1/settings/telegram", { body })),
+    onSuccess: (data) => qc.setQueryData(["settings", "telegram"], data),
+  });
+}
+
+export function useTestTelegram() {
+  const api = useApi();
+  return useMutation({ mutationFn: () => unwrap(api.POST("/api/v1/settings/telegram/test")) });
+}
+
+export function useKeywordSuggestions() {
+  const api = useApi();
+  return useMutation({
+    mutationFn: (body: KeywordSuggestionsIn) =>
+      unwrap(api.POST("/api/v1/searches/keyword-suggestions", { body })),
   });
 }

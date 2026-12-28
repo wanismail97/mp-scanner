@@ -2,7 +2,14 @@
  * Mapping between the New Scan form (blueprint 11.4) and the API payload.
  * Validation rules live in the API; the form shows the API's field errors.
  */
-import type { Condition, NotificationEventType, SearchCreate, SearchOut } from "@mp-scanner/shared-types";
+import type {
+  Condition,
+  NotificationEventType,
+  SearchCreate,
+  SearchCriteriaIn,
+  SearchCriteriaOut,
+  SearchOut,
+} from "@mp-scanner/shared-types";
 
 export const INTERVAL_PRESETS = [
   { label: "1 min", seconds: 60 },
@@ -113,31 +120,53 @@ export function emptyValues(marketplaces: string[] = []): SearchFormValues {
 
 const isPreset = (list: readonly { seconds: number }[], s: number) => list.some((p) => p.seconds === s);
 
-export function fromSearch(s: SearchOut): SearchFormValues {
-  const interval = s.schedule.interval_seconds;
-  const duration = s.schedule.duration_seconds;
+/** Form values from saved search criteria (a search template), with a name to start from. */
+export function fromCriteria(c: SearchCriteriaOut, name = ""): SearchFormValues {
+  const interval = c.interval_seconds;
+  const duration = c.duration_seconds;
+  const notifications = c.notifications ?? [];
   return {
-    name: s.name,
-    keywords: s.keywords,
-    requiredKeywords: s.required_keywords,
-    excludeKeywords: s.exclude_keywords,
-    marketplaces: s.marketplaces,
-    priceMin: s.price_min ? String(Number(s.price_min)) : "",
-    priceMax: s.price_max ? String(Number(s.price_max)) : "",
-    currency: s.currency,
-    state: s.location?.state ?? "",
-    radiusKm: s.location?.radius_km ? String(s.location.radius_km) : "",
-    conditions: s.condition as Condition[],
+    name,
+    keywords: c.keywords ?? [],
+    requiredKeywords: c.required_keywords ?? [],
+    excludeKeywords: c.exclude_keywords ?? [],
+    marketplaces: c.marketplaces,
+    priceMin: c.price_min ? String(Number(c.price_min)) : "",
+    priceMax: c.price_max ? String(Number(c.price_max)) : "",
+    currency: c.currency,
+    state: c.location?.state ?? "",
+    radiusKm: c.location?.radius_km ? String(c.location.radius_km) : "",
+    conditions: (c.condition ?? []) as Condition[],
     interval: isPreset(INTERVAL_PRESETS, interval) ? interval : "custom",
     customIntervalMinutes: isPreset(INTERVAL_PRESETS, interval) ? "" : String(interval / 60),
     duration:
       duration === null ? "until_stopped" : isPreset(DURATION_PRESETS, duration) ? duration : "custom",
     customDurationHours:
       duration !== null && !isPreset(DURATION_PRESETS, duration) ? String(duration / 3600) : "",
-    notifications: s.notifications.length
-      ? (s.notifications as NotificationEventType[])
+    notifications: notifications.length
+      ? (notifications as NotificationEventType[])
       : [...DEFAULT_NOTIFICATIONS],
   };
+}
+
+export function fromSearch(s: SearchOut): SearchFormValues {
+  return fromCriteria(
+    {
+      keywords: s.keywords,
+      required_keywords: s.required_keywords,
+      exclude_keywords: s.exclude_keywords,
+      marketplaces: s.marketplaces,
+      price_min: s.price_min,
+      price_max: s.price_max,
+      currency: s.currency,
+      location: s.location,
+      condition: s.condition as Condition[],
+      interval_seconds: s.schedule.interval_seconds,
+      duration_seconds: s.schedule.duration_seconds,
+      notifications: s.notifications as NotificationEventType[],
+    },
+    s.name,
+  );
 }
 
 function numberOrNull(value: string): number | null {
@@ -176,6 +205,12 @@ export function toPayload(v: SearchFormValues): SearchCreate {
     duration_seconds: durationSeconds(v),
     notifications: v.notifications,
   };
+}
+
+/** Search criteria without the name, for saving the form as a template. */
+export function toCriteria(v: SearchFormValues): SearchCriteriaIn {
+  const { name: _name, ...criteria } = toPayload(v);
+  return criteria;
 }
 
 /** Map API field names to form field names for error display. */

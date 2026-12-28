@@ -11,6 +11,7 @@ Guarantees:
 
 import asyncio
 import contextlib
+import dataclasses
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
@@ -40,6 +41,7 @@ from core.enums import (
 )
 from core.logging import get_logger
 from core.models import Connector, ScanError, ScanRun, ScanRunConnector, ScanSchedule, SearchProfile
+from modules.matching.market import market_reference
 from modules.notifications.events import NotificationEvent
 from modules.notifications.service import emit
 from modules.scheduler.finalize import finalize_run
@@ -252,7 +254,10 @@ class Worker:
         stats = PipelineStats()
         async with session_scope() as session:
             profile = await session.get_one(SearchProfile, claimed.profile_id)
-            match_profile = build_match_profile(profile)
+            match_profile = dataclasses.replace(
+                build_match_profile(profile),
+                market=await market_reference(session, profile.id, profile.currency),
+            )
         await connector.initialize()
         try:
             raw_items = await self._run_search(connector, claimed)

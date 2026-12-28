@@ -1,5 +1,5 @@
-import { formatDateTime, formatMoney, titleCase } from "@mp-scanner/api-client/format";
-import type { PricePointOut } from "@mp-scanner/shared-types";
+import { formatDateTime, titleCase } from "@mp-scanner/api-client/format";
+import { scoreBasis } from "@mp-scanner/api-client/insights";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { buttonClass } from "~/components/Button";
@@ -8,36 +8,12 @@ import { Icon } from "~/components/Icon";
 import { Price } from "~/components/Price";
 import { Skeleton } from "~/components/Spinner";
 import { ErrorState } from "~/components/States";
+import { CompareToggle } from "~/features/listings/compare";
+import { PriceHistory } from "~/features/listings/PriceChart";
 import { WatchButton } from "~/features/listings/WatchButton";
 import { listingQuery, searchesQuery } from "~/services/api";
 
 export const Route = createFileRoute("/_app/listings/$listingId")({ component: ListingPage });
-
-function PriceHistory({ points }: { points: PricePointOut[] }) {
-  if (points.length === 0) return <p className="px-4 py-6 text-sm text-muted">No price history yet.</p>;
-  const sorted = [...points].sort((a, b) => b.observed_at.localeCompare(a.observed_at));
-  return (
-    <table className="w-full text-sm">
-      <tbody>
-        {sorted.map((p, i) => {
-          const prev = sorted[i + 1];
-          const delta = prev ? Number(p.price) - Number(prev.price) : 0;
-          return (
-            <tr key={p.observed_at} className="border-b border-line/60 last:border-b-0">
-              <td className="px-4 py-2 text-muted num">{formatDateTime(p.observed_at)}</td>
-              <td className="px-4 py-2 text-right num font-medium">{formatMoney(p.price, p.currency)}</td>
-              <td
-                className={`w-28 px-4 py-2 text-right text-xs num ${delta < 0 ? "text-success" : delta > 0 ? "text-danger" : "text-subtle"}`}
-              >
-                {delta === 0 ? "" : `${delta > 0 ? "+" : "−"}${formatMoney(Math.abs(delta), p.currency)}`}
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  );
-}
 
 function ListingPage() {
   const { listingId } = Route.useParams();
@@ -71,7 +47,10 @@ function ListingPage() {
         <div className="min-w-0">
           <div className="flex items-start justify-between gap-4">
             <h1 className="text-xl font-semibold tracking-tight">{l.title}</h1>
-            <WatchButton listingId={l.id} watched={l.watched ?? false} />
+            <div className="flex items-center gap-1">
+              <CompareToggle listingId={l.id} />
+              <WatchButton listingId={l.id} watched={l.watched ?? false} />
+            </div>
           </div>
           <Price value={l.price} currency={l.currency} className="mt-2 block text-3xl tracking-tight" />
           {l.images.length > 0 && (
@@ -103,7 +82,7 @@ function ListingPage() {
           )}
           <Card className="mt-6">
             <CardHeader title="Price history" />
-            <PriceHistory points={l.price_history} />
+            <PriceHistory points={l.price_history} until={l.last_seen_at} />
           </Card>
         </div>
         <div className="flex flex-col gap-4">
@@ -118,7 +97,7 @@ function ListingPage() {
             </dl>
           </Card>
           <Card>
-            <CardHeader title="Deal Score" description="Per matching search" />
+            <CardHeader title="Smart Deal Score" description="Per matching search" />
             <ul className="divide-y divide-line/60">
               {l.matches.map((m) => (
                 <li key={m.search_id} className="px-4 py-3">
@@ -132,6 +111,7 @@ function ListingPage() {
                     </Link>
                     <span className="text-lg font-semibold num">{m.deal_score}</span>
                   </div>
+                  <p className="mt-1 text-xs text-muted">{scoreBasis(m).text}</p>
                   <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
                     {Object.entries(m.score_breakdown).map(([k, v]) => (
                       <div key={k} className="flex justify-between text-xs">

@@ -4,6 +4,7 @@ import { Link } from "expo-router";
 import { Image, Pressable, View } from "react-native";
 import { Card, Num, Text } from "@/components/ui";
 import { useTheme } from "@/hooks/useTheme";
+import { CompareToggle } from "./compare";
 import { WatchButton } from "./WatchButton";
 
 export function ScorePill({ score }: { score: number | null | undefined }) {
@@ -46,6 +47,7 @@ export function ListingCard({ listing }: { listing: ListingOut }) {
                 </Text>
                 <ScorePill score={listing.best_deal_score} />
                 <View style={{ flex: 1 }} />
+                <CompareToggle listingId={listing.id} />
                 <WatchButton listingId={listing.id} watched={listing.watched ?? false} />
               </View>
               <Text numberOfLines={2} style={{ fontWeight: "500", marginTop: 2 }}>

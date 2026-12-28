@@ -36,3 +36,17 @@ class Unauthorized(AppError):
 class TooManyRequests(AppError):
     status_code = 429
     code = "too_many_requests"
+
+
+class BadGateway(AppError):
+    """An external service the request depends on failed."""
+
+    status_code = 502
+    code = "bad_gateway"
+
+
+class ServiceUnavailable(AppError):
+    """The feature is not configured on this server."""
+
+    status_code = 503
+    code = "service_unavailable"

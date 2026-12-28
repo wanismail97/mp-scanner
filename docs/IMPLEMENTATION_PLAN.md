@@ -7,8 +7,8 @@ Mengikut blueprint seksyen 13 dan 16: satu fasa disiapkan dan diuji sebelum fasa
 | Phase 1 — Core Engine | **Siap** (diluluskan pemilik) |
 | Phase 2 — Web Dashboard | **Siap** (diluluskan pemilik) |
 | Phase 3 — Android App | **Siap** (diluluskan pemilik) |
-| Phase 4 — Automated Marketplace Connectors | **Siap** (menunggu semakan pemilik; belum disahkan terhadap laman sebenar) |
-| Phase 5 — Intelligence | Belum bermula |
+| Phase 4 — Automated Marketplace Connectors | **Siap** (diluluskan pemilik; belum disahkan terhadap laman sebenar) |
+| Phase 5 — Intelligence | **Siap** (menunggu semakan pemilik) |
 
 ## Phase 1 — Core Engine
 
@@ -196,3 +196,44 @@ Ujian: backend 144 pytest (baharu: `tests/unit/test_connector_base.py`,
    `docker compose config` sah.
 4. **Facebook**: sesi perlu diperbaharui secara manual apabila tamat; risiko sekatan akaun.
 5. **Mudah**: nama parameter harga belum diketahui, jadi tidak dihantar (matcher tetap menapis).
+
+## Phase 5 — Intelligence
+
+Pilihan pemilik: cadangan keyword melalui Claude API (tersembunyi tanpa kunci; pengguna memilih
+cadangan), Telegram dengan bot token dalam `.env` + chat ID dalam Settings (butang "Send test",
+tiada webhook), semua UI pada web dan Android, Smart Deal Score membanding harga dengan median
+pasaran carian yang sama (fallback kepada kaedah asal; pemberat 8.2 dan jumlah 100 tidak berubah).
+
+| Ciri blueprint | Backend | Web | Android |
+|----------------|---------|-----|---------|
+| Price history chart | `price_history` sedia ada | Carta SVG + tooltip + papan kekunci + jadual | Carta View + sentuh + aksesibiliti + jadual |
+| Price drop alerts | Watchlist `price_drop` (selain amaran carian sedia ada) | Inbox / push / Telegram sedia ada | Sama |
+| Smart Deal Score | `market.py`, `score_details` | Asas skor pada detail listing dan banding | Sama |
+| Advanced keyword matching | `"frasa"`, `prefix*`, `~kabur` | Petunjuk sintaks dalam borang | Sama |
+| Search templates | `/templates`, `/searches/{id}/template` | Simpan dari carian, guna dalam New Scan, padam dalam Settings | Sama |
+| Telegram integration | `telegram.py`, `telegram_loop`, `/settings/telegram` | Settings: chat ID, aktif, Send test | Sama |
+| Optional AI keyword expansion | `modules/ai/keywords.py`, `/searches/keyword-suggestions` | Butang "Suggest keywords" + cip pilihan | Sama |
+| Listing comparison | `/listings/compare` (2–4) | Pilih pada kad → bar → `/compare` | Pilih pada kad → bar → skrin Compare |
+
+Pengesahan: backend 185 pytest (baharu `tests/unit/test_intelligence.py`,
+`tests/integration/test_intelligence.py`); api-client Vitest `insights.test.ts`; web Vitest
+`tests/unit/Phase5.test.tsx` dan Playwright e2e "Phase 5" (carta, banding, templat) — 5/5 lulus;
+Android jest `tests/phase5.test.tsx` (39 lulus). Skor pasaran disahkan pada data dev sebenar
+(scan mock: `price_basis = market`, 50 sampel). Telegram disahkan hujung-ke-hujung terhadap pelayan
+Bot API tiruan tempatan (mesej ujian + 50 amaran dihantar oleh scheduler).
+
+### Isu yang belum selesai (Phase 5)
+
+1. **Telegram dan Claude API belum diuji terhadap perkhidmatan sebenar** — rangkaian persekitaran ini
+   tidak membenarkan `api.telegram.org` / `api.anthropic.com`. Langkah: tetapkan
+   `MPS_TELEGRAM_BOT_TOKEN`, simpan chat ID, tekan "Send test"; tetapkan `MPS_ANTHROPIC_API_KEY` dan
+   cuba "Suggest keywords".
+2. **Claude Opus 5.6** (model lalai) memerlukan organisasi Anthropic dengan pengekalan data 30 hari;
+   di bawah zero data retention, tetapkan `MPS_ANTHROPIC_MODEL=claude-opus-5-5`.
+3. **Had kadar Telegram**: Telegram menghadkan kira-kira 1 mesej/saat bagi setiap chat. Banyak
+   listing baharu serentak dihantar sebagai mesej berasingan; 429 dicuba semula, tetapi tiada
+   ringkasan berkelompok (di luar blueprint).
+4. **Median pasaran** termasuk listing yang sedang dinilai dan dikira sekali bagi setiap job scan.
+5. **Android**: pratonton web Expo mengikut pautan kad apabila butang Compare/Watch ditekan
+   (tingkah laku react-native-web); pada peranti Android butang dalam kad berfungsi berasingan.
+   Pilihan perbandingan Android disimpan dalam memori sahaja.

@@ -14,6 +14,7 @@
   --mps-warning: #F5B74F;
   --mps-danger: #F2555A;
   --mps-info: #5AB0F2;
+  --mps-chart: #6E8EF7;
   --mps-radius-sm: 6px;
   --mps-radius-md: 10px;
   --mps-radius-lg: 14px;
@@ -38,5 +39,6 @@
   --mps-warning: #B7791F;
   --mps-danger: #D33A3F;
   --mps-info: #2B7FC2;
+  --mps-chart: #3A5BD9;
   color-scheme: light;
 }

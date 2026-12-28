@@ -7,6 +7,7 @@ through a batch leaves every processed listing consistent. Re-processing is idem
 
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from pydantic import ValidationError
@@ -20,7 +21,7 @@ from connectors.base.models import NormalizedListing
 from core.database import db_now, session_scope
 from core.enums import NotificationEventType
 from core.logging import get_logger
-from core.models import ListingMatch, ScanError, SearchProfile
+from core.models import ListingMatch, ScanError, SearchProfile, Watchlist
 from modules.listings.dedup import UpsertResult, upsert_listing
 from modules.listings.normalizer import PreparedListing, prepare_listing
 from modules.matching.engine import MatchProfile, MatchResult, evaluate
@@ -78,6 +79,7 @@ async def _apply_match(
                 scan_run_id=scan_run_id,
                 deal_score=result.score,
                 score_breakdown=result.breakdown,
+                score_details=result.details,
                 last_price=listing.price,
                 last_content_hash=listing.content_hash,
                 first_matched_at=now,
@@ -165,6 +167,7 @@ async def _apply_match(
     match.last_content_hash = listing.content_hash
     match.deal_score = result.score
     match.score_breakdown = result.breakdown
+    match.score_details = result.details
     match.last_matched_at = now
     match.scan_run_id = scan_run_id
     return False, events
@@ -187,10 +190,14 @@ async def process_one(
         result = evaluate(
             match_profile, prepared.listing, first_seen_at=upsert.listing.first_seen_at, now=now
         )
+        profile = await session.get_one(SearchProfile, profile_id)
+        if upsert.price_dropped:
+            # The profile's own price-drop event covers its owner when the listing matches.
+            skip_user = profile.user_id if result.matched else None
+            stats.events += await _watchlist_price_drops(session, upsert, now, skip_user)
         if not result.matched:
             return
         stats.matched += 1
-        profile = await session.get_one(SearchProfile, profile_id)
         is_new, events = await _apply_match(
             session,
             profile=profile,
@@ -201,6 +208,48 @@ async def process_one(
         )
         stats.new_matches += int(is_new)
         stats.events += events
+
+
+async def _watchlist_price_drops(
+    session: AsyncSession,
+    upsert: UpsertResult,
+    now: datetime,
+    skip_user: uuid.UUID | None,
+) -> int:
+    """Price-drop alerts for users watching the listing (Phase 5), whatever their searches."""
+    listing = upsert.listing
+    users = (
+        await session.scalars(select(Watchlist.user_id).where(Watchlist.listing_id == listing.id))
+    ).all()
+    events = 0
+    for user_id in users:
+        if user_id == skip_user:
+            continue
+        events += await emit(
+            session,
+            NotificationEvent(
+                user_id=user_id,
+                search_profile_id=None,
+                listing_id=listing.id,
+                scan_run_id=None,
+                event_type=NotificationEventType.PRICE_DROP,
+                change=f"watch:{upsert.previous_price}->{listing.price}@{now.isoformat()}",
+                title=f"Price drop: {listing.title}",
+                body=f"{listing.currency} {upsert.previous_price} → {listing.currency} "
+                f"{listing.price} · Watchlist",
+                payload={
+                    "listing_id": str(listing.id),
+                    "marketplace": listing.marketplace_id,
+                    "title": listing.title,
+                    "price": str(listing.price),
+                    "previous_price": str(upsert.previous_price),
+                    "currency": listing.currency,
+                    "url": listing.canonical_url,
+                    "source": "watchlist",
+                },
+            ),
+        )
+    return events
 
 
 async def normalize_raw(connector: BaseConnector, raw: dict[str, Any]) -> NormalizedListing:

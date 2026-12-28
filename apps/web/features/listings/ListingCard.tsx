@@ -2,6 +2,7 @@ import { formatRelative, titleCase } from "@mp-scanner/api-client/format";
 import type { ListingOut } from "@mp-scanner/shared-types";
 import { Link } from "@tanstack/react-router";
 import { Price } from "~/components/Price";
+import { CompareToggle } from "./compare";
 import { WatchButton } from "./WatchButton";
 
 function ScorePill({ score }: { score: number | null | undefined }) {
@@ -35,6 +36,7 @@ export function ListingCard({ listing }: { listing: ListingOut }) {
         </span>
         <div className="-mt-1 -mr-1 flex items-center gap-1">
           <ScorePill score={listing.best_deal_score} />
+          <CompareToggle listingId={listing.id} />
           <WatchButton listingId={listing.id} watched={listing.watched ?? false} />
         </div>
       </div>

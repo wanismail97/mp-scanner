@@ -1,7 +1,7 @@
 import uuid
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Query, Response, status
 from sqlalchemy import Select, func, select
 
 from api.dependencies.db import SessionDep
@@ -16,7 +16,7 @@ from api.schemas.listings import (
     WatchOut,
 )
 from connectors.base.models import Seller
-from core.errors import NotFound
+from core.errors import NotFound, ValidationFailed
 from core.models import Listing, ListingMatch, ListingPrice, SearchProfile
 from modules.watchlists import service as watchlists
 
@@ -50,6 +50,7 @@ def listing_out_fields(
                 search_id=m.search_profile_id,
                 deal_score=m.deal_score,
                 score_breakdown=m.score_breakdown,
+                score_details=m.score_details or {},
                 first_matched_at=m.first_matched_at,
                 last_matched_at=m.last_matched_at,
             )
@@ -130,9 +131,28 @@ async def _get_listing(session: SessionDep, listing_id: uuid.UUID) -> Listing:
     return listing
 
 
+@router.get("/compare", response_model=list[ListingDetailOut])
+async def compare_listings(
+    session: SessionDep,
+    user: CurrentUser,
+    ids: Annotated[list[uuid.UUID], Query(description="2-4 listing IDs")],
+) -> list[ListingDetailOut]:
+    """Listing comparison (Phase 5): details and price history of 2-4 listings, in order."""
+    unique = list(dict.fromkeys(ids))
+    if not 2 <= len(unique) <= 4:
+        raise ValidationFailed("Select between 2 and 4 different listings to compare")
+    return [await _detail(session, user, listing_id) for listing_id in unique]
+
+
 @router.get("/{listing_id}", response_model=ListingDetailOut)
 async def get_listing(
     listing_id: uuid.UUID, session: SessionDep, user: CurrentUser
+) -> ListingDetailOut:
+    return await _detail(session, user, listing_id)
+
+
+async def _detail(
+    session: SessionDep, user: CurrentUser, listing_id: uuid.UUID
 ) -> ListingDetailOut:
     listing = await _get_listing(session, listing_id)
     matches = list(

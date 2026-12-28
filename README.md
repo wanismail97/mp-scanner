@@ -23,7 +23,7 @@ Status: **Phase 1 — Core Engine**, **Phase 2 — Web Dashboard**, **Phase 3 �
 backend/
 ├── api/            routes, schemas, dependencies
 ├── core/           config, database, models, logging, Valkey
-├── modules/        searches, scheduler, listings, matching, notifications
+├── modules/        searches, scheduler, listings, matching, notifications, ai
 ├── connectors/     base interface, registry, mock
 ├── workers/        worker engine, router, pipeline, backoff, concurrency
 ├── migrations/     Alembic
@@ -159,6 +159,25 @@ ditetapkan semasa build dengan `EXPO_PUBLIC_API_URL`.
 5. Mulakan semula `scheduler`; log `scheduler_started` patut memaparkan `"push_enabled": true`.
 6. Bina aplikasi (`npm run android -w @mp-scanner/android` atau EAS Build), log masuk dan benarkan
    notifikasi. Status push dipaparkan dalam Settings.
+
+### Telegram (Phase 5)
+
+1. Dalam Telegram, buka **@BotFather**, hantar `/newbot` dan salin token bot.
+2. Dalam `.env`: `MPS_TELEGRAM_BOT_TOKEN=<token>`; mulakan semula semua service backend
+   (worker menanda notifikasi untuk Telegram, scheduler menghantarnya). Log `scheduler_started`
+   memaparkan `"telegram_enabled": true`.
+3. Hantar `/start` kepada bot anda, kemudian buka
+   `https://api.telegram.org/bot<token>/getUpdates` dan salin `message.chat.id`.
+4. Dalam Settings (web atau Android): masukkan chat ID, aktifkan "Send alerts to Telegram",
+   Save, kemudian **Send test**.
+
+### Cadangan keyword AI (pilihan, Phase 5)
+
+Tetapkan `MPS_ANTHROPIC_API_KEY` (kunci API dari Claude Console) dalam `.env` dan mulakan semula
+`api`. Butang **Suggest keywords** muncul dalam borang carian; cadangan hanya ditambah apabila
+dipilih. Model lalai `claude-opus-5-6` memerlukan pengekalan data 30 hari pada organisasi
+Anthropic; jika organisasi menggunakan zero data retention, tetapkan
+`MPS_ANTHROPIC_MODEL=claude-opus-5-5`.
 
 ## Ujian dan semakan
 

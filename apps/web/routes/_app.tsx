@@ -3,6 +3,7 @@ import { createFileRoute, Link, Outlet, redirect } from "@tanstack/react-router"
 import { cn } from "~/components/cn";
 import { Icon, type IconName } from "~/components/Icon";
 import { useLogout } from "~/features/auth/useLogout";
+import { CompareBar, CompareProvider } from "~/features/listings/compare";
 import { meQuery } from "~/services/api";
 import { Logo } from "./login";
 
@@ -60,42 +61,45 @@ function AppLayout() {
   const { user } = Route.useRouteContext();
   const logout = useLogout();
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[232px_1fr]">
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface/60 px-3 py-4 lg:flex">
-        <div className="mb-6 flex items-center gap-2.5 px-2">
-          <Logo />
-          <span className="font-semibold tracking-tight">MP Scanner</span>
-        </div>
-        <nav className="flex flex-col gap-0.5" aria-label="Main">
-          <NavLinks />
-        </nav>
-        <div className="mt-auto border-t border-line px-2 pt-3">
-          <p className="truncate text-xs text-muted" title={user.email}>
-            {user.display_name ?? user.email}
-          </p>
-          <button
-            type="button"
-            onClick={() => logout.mutate()}
-            className="mt-2 flex items-center gap-2 text-xs text-subtle transition-colors hover:text-fg"
-          >
-            <Icon name="logout" className="size-3.5" /> Sign out
-          </button>
-        </div>
-      </aside>
+    <CompareProvider>
+      <div className="min-h-dvh lg:grid lg:grid-cols-[232px_1fr]">
+        <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface/60 px-3 py-4 lg:flex">
+          <div className="mb-6 flex items-center gap-2.5 px-2">
+            <Logo />
+            <span className="font-semibold tracking-tight">MP Scanner</span>
+          </div>
+          <nav className="flex flex-col gap-0.5" aria-label="Main">
+            <NavLinks />
+          </nav>
+          <div className="mt-auto border-t border-line px-2 pt-3">
+            <p className="truncate text-xs text-muted" title={user.email}>
+              {user.display_name ?? user.email}
+            </p>
+            <button
+              type="button"
+              onClick={() => logout.mutate()}
+              className="mt-2 flex items-center gap-2 text-xs text-subtle transition-colors hover:text-fg"
+            >
+              <Icon name="logout" className="size-3.5" /> Sign out
+            </button>
+          </div>
+        </aside>
 
-      <div className="sticky top-0 z-10 border-b border-line bg-bg/90 backdrop-blur lg:hidden">
-        <div className="flex items-center gap-2.5 px-4 pt-3">
-          <Logo />
-          <span className="font-semibold tracking-tight">MP Scanner</span>
+        <div className="sticky top-0 z-10 border-b border-line bg-bg/90 backdrop-blur lg:hidden">
+          <div className="flex items-center gap-2.5 px-4 pt-3">
+            <Logo />
+            <span className="font-semibold tracking-tight">MP Scanner</span>
+          </div>
+          <nav className="flex gap-1 overflow-x-auto px-3 py-2" aria-label="Main">
+            <NavLinks compact />
+          </nav>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 py-2" aria-label="Main">
-          <NavLinks compact />
-        </nav>
+
+        <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <Outlet />
+        </main>
+        <CompareBar />
       </div>
-
-      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <Outlet />
-      </main>
-    </div>
+    </CompareProvider>
   );
 }

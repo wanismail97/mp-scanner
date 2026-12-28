@@ -68,6 +68,21 @@ class Settings(BaseSettings):
         "Chrome/131.0.0.0 Safari/537.36"
     )
 
+    # Telegram delivery (Phase 5). Without a bot token Telegram is disabled.
+    telegram_bot_token: str | None = None
+    telegram_api_base: str = "https://api.telegram.org"
+    telegram_interval_seconds: float = 3.0
+    telegram_batch_size: int = Field(default=20, ge=1)
+    telegram_max_attempts: int = Field(default=5, ge=1)
+    telegram_max_age_seconds: int = 3600
+    telegram_timeout_seconds: float = 10.0
+
+    # AI keyword expansion via the Claude API (Phase 5). Without a key the feature is hidden.
+    anthropic_api_key: str | None = None
+    anthropic_model: str = "claude-opus-5-6"
+    anthropic_effort: str = "low"
+    anthropic_timeout_seconds: float = 60.0
+
     api_default_page_size: int = Field(default=20, ge=1)
     api_max_page_size: int = Field(default=100, ge=1)
 

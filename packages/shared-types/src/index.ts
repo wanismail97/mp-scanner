@@ -34,6 +34,15 @@ export type DeviceRegister = Schemas["DeviceRegister"];
 export type ReadAllOut = Schemas["ReadAllOut"];
 export type LoginIn = Schemas["LoginIn"];
 export type LoginOut = Schemas["LoginOut"];
+export type SearchCriteriaIn = Schemas["SearchCriteriaIn-Input"];
+export type SearchCriteriaOut = Schemas["SearchCriteriaIn-Output"];
+export type TemplateOut = Schemas["TemplateOut"];
+export type TemplateIn = Schemas["TemplateIn"];
+export type FeaturesOut = Schemas["FeaturesOut"];
+export type TelegramSettingsOut = Schemas["TelegramSettingsOut"];
+export type TelegramSettingsIn = Schemas["TelegramSettingsIn"];
+export type KeywordSuggestionsIn = Schemas["KeywordSuggestionsIn"];
+export type KeywordSuggestionOut = Schemas["KeywordSuggestionOut"];
 
 export interface Page<T> {
   items: T[];

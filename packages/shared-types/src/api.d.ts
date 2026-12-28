@@ -186,6 +186,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Features */
+        get: operations["features_api_v1_features_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/listings": {
         parameters: {
             query?: never;
@@ -198,6 +215,26 @@ export interface paths {
          * @description Matched listings of the user's searches. Each listing appears once.
          */
         get: operations["listing_feed_api_v1_listings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/listings/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Listings
+         * @description Listing comparison (Phase 5): details and price history of 2-4 listings, in order.
+         */
+        get: operations["compare_listings_api_v1_listings_compare_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -364,6 +401,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/searches/keyword-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keyword Suggestions
+         * @description Suggest alternative keywords with the Claude API. Nothing is saved.
+         */
+        post: operations["keyword_suggestions_api_v1_searches_keyword_suggestions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/searches/{search_id}": {
         parameters: {
             query?: never;
@@ -449,6 +506,97 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/searches/{search_id}/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Template From Search
+         * @description Save an existing search's settings as a template.
+         */
+        post: operations["template_from_search_api_v1_searches__search_id__template_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Telegram */
+        get: operations["get_telegram_api_v1_settings_telegram_get"];
+        /** Put Telegram */
+        put: operations["put_telegram_api_v1_settings_telegram_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/telegram/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Telegram */
+        post: operations["test_telegram_api_v1_settings_telegram_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Templates */
+        get: operations["list_templates_api_v1_templates_get"];
+        put?: never;
+        /** Create Template */
+        post: operations["create_template_api_v1_templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Template */
+        delete: operations["delete_template_api_v1_templates__template_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Template */
+        patch: operations["update_template_api_v1_templates__template_id__patch"];
         trace?: never;
     };
     "/api/v1/watchlist": {
@@ -689,10 +837,40 @@ export interface components {
             /** Push Token */
             push_token: string;
         };
+        /** FeaturesOut */
+        FeaturesOut: {
+            /** Keyword Suggestions */
+            keyword_suggestions: boolean;
+            /** Telegram */
+            telegram: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** KeywordSuggestionOut */
+        KeywordSuggestionOut: {
+            /** Keyword */
+            keyword: string;
+            /** Reason */
+            reason: string;
+        };
+        /** KeywordSuggestionsIn */
+        KeywordSuggestionsIn: {
+            /** Exclude Keywords */
+            exclude_keywords?: string[];
+            /** Keywords */
+            keywords?: string[];
+            /** Name */
+            name?: string | null;
+            /** Required Keywords */
+            required_keywords?: string[];
+        };
+        /** KeywordSuggestionsOut */
+        KeywordSuggestionsOut: {
+            /** Suggestions */
+            suggestions: components["schemas"]["KeywordSuggestionOut"][];
         };
         /** ListingDetailOut */
         ListingDetailOut: {
@@ -767,6 +945,13 @@ export interface components {
             last_matched_at: string;
             /** Score Breakdown */
             score_breakdown: {
+                [key: string]: unknown;
+            };
+            /**
+             * Score Details
+             * @default {}
+             */
+            score_details: {
                 [key: string]: unknown;
             };
             /**
@@ -1183,6 +1368,82 @@ export interface components {
             /** Required Keywords */
             required_keywords?: string[];
         };
+        /**
+         * SearchCriteriaIn
+         * @description Every search setting except the name; also the body of a search template (Phase 5).
+         */
+        "SearchCriteriaIn-Input": {
+            /** Condition */
+            condition?: ("new" | "like_new" | "used" | "refurbished" | "for_parts")[];
+            /**
+             * Currency
+             * @default MYR
+             */
+            currency: string;
+            /**
+             * Duration Seconds
+             * @default 86400
+             */
+            duration_seconds: number | null;
+            /** Exclude Keywords */
+            exclude_keywords?: string[];
+            /**
+             * Interval Seconds
+             * @default 300
+             */
+            interval_seconds: number;
+            /** Keywords */
+            keywords?: string[];
+            location?: components["schemas"]["LocationIn"] | null;
+            /** Marketplaces */
+            marketplaces: string[];
+            /** Notifications */
+            notifications?: components["schemas"]["NotificationEventType"][] | null;
+            /** Price Max */
+            price_max?: number | string | null;
+            /** Price Min */
+            price_min?: number | string | null;
+            /** Required Keywords */
+            required_keywords?: string[];
+        };
+        /**
+         * SearchCriteriaIn
+         * @description Every search setting except the name; also the body of a search template (Phase 5).
+         */
+        "SearchCriteriaIn-Output": {
+            /** Condition */
+            condition?: ("new" | "like_new" | "used" | "refurbished" | "for_parts")[];
+            /**
+             * Currency
+             * @default MYR
+             */
+            currency: string;
+            /**
+             * Duration Seconds
+             * @default 86400
+             */
+            duration_seconds: number | null;
+            /** Exclude Keywords */
+            exclude_keywords?: string[];
+            /**
+             * Interval Seconds
+             * @default 300
+             */
+            interval_seconds: number;
+            /** Keywords */
+            keywords?: string[];
+            location?: components["schemas"]["LocationIn"] | null;
+            /** Marketplaces */
+            marketplaces: string[];
+            /** Notifications */
+            notifications?: components["schemas"]["NotificationEventType"][] | null;
+            /** Price Max */
+            price_max?: string | null;
+            /** Price Min */
+            price_min?: string | null;
+            /** Required Keywords */
+            required_keywords?: string[];
+        };
         /** SearchOut */
         SearchOut: {
             /** Condition */
@@ -1259,6 +1520,65 @@ export interface components {
             name?: string | null;
             /** Rating */
             rating?: number | null;
+        };
+        /** TelegramSettingsIn */
+        TelegramSettingsIn: {
+            /** Chat Id */
+            chat_id?: string | null;
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** TelegramSettingsOut */
+        TelegramSettingsOut: {
+            /** Available */
+            available: boolean;
+            /** Chat Id */
+            chat_id: string | null;
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** TelegramTestOut */
+        TelegramTestOut: {
+            /** Ok */
+            ok: boolean;
+        };
+        /** TemplateFromSearchIn */
+        TemplateFromSearchIn: {
+            /** Name */
+            name: string;
+        };
+        /** TemplateIn */
+        TemplateIn: {
+            criteria: components["schemas"]["SearchCriteriaIn-Input"];
+            /** Name */
+            name: string;
+        };
+        /** TemplateOut */
+        TemplateOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            criteria: components["schemas"]["SearchCriteriaIn-Output"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** TemplateUpdate */
+        TemplateUpdate: {
+            criteria?: components["schemas"]["SearchCriteriaIn-Input"] | null;
+            /** Name */
+            name?: string | null;
         };
         /** UserOut */
         UserOut: {
@@ -1697,6 +2017,26 @@ export interface operations {
             };
         };
     };
+    features_api_v1_features_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeaturesOut"];
+                };
+            };
+        };
+    };
     listing_feed_api_v1_listings_get: {
         parameters: {
             query?: {
@@ -1719,6 +2059,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_ListingOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_listings_api_v1_listings_compare_get: {
+        parameters: {
+            query: {
+                /** @description 2-4 listing IDs */
+                ids: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingDetailOut"][];
                 };
             };
             /** @description Validation Error */
@@ -2063,6 +2435,39 @@ export interface operations {
             };
         };
     };
+    keyword_suggestions_api_v1_searches_keyword_suggestions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeywordSuggestionsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeywordSuggestionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_search_api_v1_searches__search_id__get: {
         parameters: {
             query?: never;
@@ -2272,6 +2677,231 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    template_from_search_api_v1_searches__search_id__template_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                search_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateFromSearchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_telegram_api_v1_settings_telegram_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramSettingsOut"];
+                };
+            };
+        };
+    };
+    put_telegram_api_v1_settings_telegram_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_telegram_api_v1_settings_telegram_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramTestOut"];
+                };
+            };
+        };
+    };
+    list_templates_api_v1_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"][];
+                };
+            };
+        };
+    };
+    create_template_api_v1_templates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_template_api_v1_templates__template_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_template_api_v1_templates__template_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
                 };
             };
             /** @description Validation Error */

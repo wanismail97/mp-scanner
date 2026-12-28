@@ -15,6 +15,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { Button, Card, Loading, Num, Text } from "@/components/ui";
 import { ListingCard } from "@/features/listings/ListingCard";
 import { SearchCommandButton } from "@/features/searches/SearchCommandButton";
+import { SaveTemplate } from "@/features/searches/templates";
 import { useDeleteSearch, useListingFeed, useSearch, useSearchRuns } from "@/hooks/queries";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -74,6 +75,9 @@ export default function ScanScreen() {
           <View style={{ flex: 1 }} />
           <Button title="Edit" compact onPress={() => router.push(`/scans/${id}/edit`)} />
           <SearchCommandButton search={s} compact />
+        </View>
+        <View style={{ marginTop: 12 }}>
+          <SaveTemplate searchId={s.id} defaultName={s.name} />
         </View>
 
         <Card style={{ paddingHorizontal: 16, paddingVertical: 8, marginTop: 12 }}>

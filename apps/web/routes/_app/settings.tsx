@@ -8,6 +8,8 @@ import { Chip } from "~/components/Field";
 import { Icon } from "~/components/Icon";
 import { PageHeader } from "~/components/PageHeader";
 import { useLogout } from "~/features/auth/useLogout";
+import { TemplateList } from "~/features/searches/templates";
+import { TelegramSettings } from "~/features/settings/TelegramSettings";
 import { getTheme, setTheme } from "~/services/theme";
 
 export const Route = createFileRoute("/_app/settings")({ component: SettingsPage });
@@ -39,6 +41,14 @@ function SettingsPage() {
             </span>
           </Chip>
         </fieldset>
+      </Card>
+      <Card className="mt-4">
+        <CardHeader title="Telegram" description="Receive alerts from your Telegram bot." />
+        <TelegramSettings />
+      </Card>
+      <Card className="mt-4">
+        <CardHeader title="Search templates" description="Reuse search criteria in New Scan." />
+        <TemplateList />
       </Card>
       <Card className="mt-4">
         <CardHeader title="Account" />

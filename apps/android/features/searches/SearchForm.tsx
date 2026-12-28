@@ -18,6 +18,7 @@ import { Button, Card, Chip, Field, Input, Text } from "@/components/ui";
 import { useMarketplaces } from "@/hooks/queries";
 import { useTheme } from "@/hooks/useTheme";
 import { KeywordInput } from "./KeywordInput";
+import { KEYWORD_SYNTAX_TEXT, KeywordSuggestions } from "./KeywordSuggestions";
 
 function toggle<T>(list: T[], item: T): T[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
@@ -98,7 +99,11 @@ export function SearchForm({
               onChangeText={(t) => set("name", t)}
             />
           </Field>
-          <Field label="Keywords" hint="A listing must contain at least one." error={errors.keywords}>
+          <Field
+            label="Keywords"
+            hint={`A listing must contain at least one.\nAdvanced: ${KEYWORD_SYNTAX_TEXT}`}
+            error={errors.keywords}
+          >
             <KeywordInput
               accessibilityLabel="Keywords"
               value={v.keywords}
@@ -107,6 +112,13 @@ export function SearchForm({
               onChange={(x) => set("keywords", x)}
             />
           </Field>
+          <KeywordSuggestions
+            name={v.name}
+            keywords={v.keywords}
+            requiredKeywords={v.requiredKeywords}
+            excludeKeywords={v.excludeKeywords}
+            onChange={(x) => set("keywords", x)}
+          />
           <Field
             label="Excluded keywords"
             hint="Listings with any of these are ignored."

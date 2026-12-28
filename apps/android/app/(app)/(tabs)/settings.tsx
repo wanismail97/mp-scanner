@@ -5,6 +5,8 @@ import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { Linking, ScrollView, View } from "react-native";
 import { Button, Card, Chip, Text } from "@/components/ui";
+import { TemplateList } from "@/features/searches/templates";
+import { TelegramSettings } from "@/features/settings/TelegramSettings";
 import { useMe } from "@/hooks/queries";
 import { useSession } from "@/hooks/useSession";
 import { useTheme } from "@/hooks/useTheme";
@@ -76,6 +78,16 @@ export default function SettingsScreen() {
             style={{ marginBottom: 10 }}
           />
         ) : null}
+      </Card>
+
+      <Card style={{ padding: 16, gap: 12 }}>
+        <Text variant="heading">Telegram</Text>
+        <TelegramSettings />
+      </Card>
+
+      <Card style={{ padding: 16, gap: 12 }}>
+        <Text variant="heading">Search templates</Text>
+        <TemplateList />
       </Card>
 
       <Button title="Watchlist" onPress={() => router.push("/watchlist")} />

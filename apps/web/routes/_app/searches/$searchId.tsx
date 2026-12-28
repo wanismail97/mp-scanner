@@ -20,6 +20,7 @@ import { RunsTable } from "~/features/runs/RunsTable";
 import { ScheduleSummary } from "~/features/searches/ScheduleSummary";
 import { SearchCommandButton } from "~/features/searches/SearchCommandButton";
 import { SearchForm } from "~/features/searches/SearchForm";
+import { SaveTemplateButton } from "~/features/searches/templates";
 import { useDeleteSearch } from "~/features/searches/useSearchActions";
 import { api, keys, listingsQuery, searchQuery, searchRunsQuery } from "~/services/api";
 
@@ -132,6 +133,7 @@ function SearchDetailPage() {
         }
         actions={
           <>
+            <SaveTemplateButton searchId={s.id} defaultName={s.name} />
             <Button onClick={() => navigate({ search: { edit: true } })}>
               <Icon name="edit" className="size-3.5" /> Edit
             </Button>

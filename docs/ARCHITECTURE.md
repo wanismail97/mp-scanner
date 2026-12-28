@@ -82,16 +82,21 @@ Semua pengiraan masa menggunakan `now()` PostgreSQL. Jadual disimpan dalam DB, j
 1. `connector.normalize(raw)` → `NormalizedListing` (model blueprint 5.5).
 2. `modules/listings/normalizer.py` — bersihkan whitespace, mata wang huruf besar, kosa kata condition, canonical URL (buang `utm_*`, `ref`, `fbclid`, fragment), `fingerprint`, `content_hash`.
 3. `modules/listings/dedup.py` — cari listing sedia ada mengikut keutamaan blueprint 8.3: (marketplace, external ID) → canonical URL → fingerprint. Rekod harga baharu dalam `listing_prices` hanya apabila harga berubah.
-4. `modules/matching/engine.py` — peraturan 8.1 dan Deal Score 8.2.
+4. `modules/matching/engine.py` — peraturan 8.1 dan Deal Score 8.2. Sintaks keyword lanjutan
+   (`"frasa"`, `prefix*`, `~kabur`) dalam `modules/matching/keywords.py`. Komponen harga dibanding
+   median pasaran (`modules/matching/market.py`, dikira sekali setiap job scan) apabila profil
+   mempunyai ≥ 5 listing sepadan dalam 30 hari (Smart Deal Score, Phase 5).
 5. `listing_matches` (unik per listing + profil). Event:
    - padanan baharu → `new_listing` (sekali sahaja);
    - harga lebih rendah daripada harga terakhir yang dilihat oleh profil ini → `price_drop`;
-   - kandungan berubah → `listing_updated`.
+   - kandungan berubah → `listing_updated`;
+   - harga turun → `price_drop` juga kepada setiap pengguna yang memerhatikan listing (watchlist),
+     kecuali pemilik profil yang sudah menerimanya (Phase 5).
 
 ## 6. Notification engine
 
 `modules/notifications/` menyimpan setiap event ke jadual `notifications` dengan `event_key = sha256(user | profil | listing | jenis | perubahan)` (unik). `INSERT … ON CONFLICT DO NOTHING` menjamin event dihantar sekali. Saluran penghantaran membaca notifikasi `pending`: push Android melalui FCM dibina dalam Phase 3
-(seksyen 12); web realtime dan Telegram belum dibina.
+(seksyen 12); Telegram dalam Phase 5 (seksyen Intelligence); web realtime belum dibina.
 
 Keutamaan notifikasi per carian disimpan dalam `search_profiles.notification_json` (medan "Notification preference" borang 11.4). Lalai: `new_listing`, `price_drop`, `search_expired`, `connector_error`, `scan_recovery`.
 
@@ -210,3 +215,17 @@ worker → notifications (pending) → scheduler push_loop (setiap MPS_PUSH_INTE
 - `Blocked` dan `SessionRequired` tidak diulang. Worker menanda connector `down` dengan
   `health_details.reason`, dan notifikasi `connector_error` dicipta seperti kegagalan lain.
 - Tiada pintasan anti-bot (CAPTCHA, stealth, proxy). Lihat `docs/CONNECTORS.md`.
+
+## Intelligence (Phase 5)
+
+| Ciri | Lokasi |
+|------|--------|
+| Carta sejarah harga | Geometri dikongsi `packages/api-client/src/insights.ts`; web SVG `apps/web/features/listings/PriceChart.tsx`; Android View `apps/android/features/listings/PriceChart.tsx`. Garis langkah (harga kekal sehingga berubah), crosshair/tooltip, papan kekunci, paparan jadual |
+| Amaran penurunan harga | `workers/pipeline.py` (`_watchlist_price_drops`) |
+| Smart Deal Score | `modules/matching/market.py`, `engine.py` (`market_comparison`), `listing_matches.score_details` |
+| Keyword lanjutan | `modules/matching/keywords.py`; pertanyaan marketplace menggunakan `search_text()` |
+| Templat carian | `api/routes/templates.py`; web New Scan / Search detail / Settings; Android sama |
+| Telegram | `modules/notifications/telegram.py`; `telegram_loop` dalam scheduler (selang `MPS_TELEGRAM_INTERVAL_SECONDS`, kelompok `MPS_TELEGRAM_BATCH_SIZE`, `FOR UPDATE SKIP LOCKED`). 429/5xx/rangkaian = cuba semula sehingga `MPS_TELEGRAM_MAX_ATTEMPTS`; 4xx lain = `failed`; lebih lama daripada `MPS_TELEGRAM_MAX_AGE_SECONDS` = `skipped` |
+| Cadangan keyword AI | `modules/ai/keywords.py` — Claude API (`anthropic` SDK), output JSON berstruktur, `fallbacks: "default"` (beta server-side fallback). Cadangan dibersihkan (buang pendua, keyword sedia ada / dikecualikan) dan hanya dipaparkan; pengguna memilih |
+| Perbandingan listing | `GET /listings/compare`; web `/compare` (pilihan disimpan dalam `sessionStorage`); Android skrin `compare` (memori) |
+| Ciri pilihan | `GET /features` — UI menyembunyikan cadangan AI jika tiada kunci |

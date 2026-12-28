@@ -1,53 +1,17 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { formatDateTime, formatMoney, formatRelative, titleCase } from "@mp-scanner/api-client/format";
-import type { PricePointOut } from "@mp-scanner/shared-types";
+import { formatMoney, formatRelative, titleCase } from "@mp-scanner/api-client/format";
+import { scoreBasis } from "@mp-scanner/api-client/insights";
 import { Link, Stack, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { Image, ScrollView, View } from "react-native";
 import { ErrorState } from "@/components/States";
 import { Button, Card, Loading, Num, Text } from "@/components/ui";
+import { CompareToggle } from "@/features/listings/compare";
 import { ScorePill } from "@/features/listings/ListingCard";
+import { PriceHistory } from "@/features/listings/PriceChart";
 import { WatchButton } from "@/features/listings/WatchButton";
 import { useListing, useSearches } from "@/hooks/queries";
 import { useTheme } from "@/hooks/useTheme";
-
-function PriceHistory({ points }: { points: PricePointOut[] }) {
-  const { c } = useTheme();
-  if (points.length === 0) return <Text variant="muted">No price history yet.</Text>;
-  const sorted = [...points].sort((a, b) => b.observed_at.localeCompare(a.observed_at));
-  return (
-    <View>
-      {sorted.map((p, i) => {
-        const prev = sorted[i + 1];
-        const delta = prev ? Number(p.price) - Number(prev.price) : 0;
-        return (
-          <View
-            key={p.observed_at}
-            style={{
-              flexDirection: "row",
-              paddingVertical: 8,
-              borderTopWidth: i ? 1 : 0,
-              borderTopColor: c.border,
-            }}
-          >
-            <Num style={{ flex: 1, color: c.textMuted, fontSize: 13 }}>{formatDateTime(p.observed_at)}</Num>
-            <Num style={{ fontWeight: "600" }}>{formatMoney(p.price, p.currency)}</Num>
-            <Num
-              style={{
-                width: 88,
-                textAlign: "right",
-                fontSize: 12,
-                color: delta < 0 ? c.success : delta > 0 ? c.danger : c.textSubtle,
-              }}
-            >
-              {delta === 0 ? "" : `${delta > 0 ? "+" : "−"}${formatMoney(Math.abs(delta), p.currency)}`}
-            </Num>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
 
 function Detail({ label, value }: { label: string; value: string }) {
   return (
@@ -58,7 +22,7 @@ function Detail({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Listing detail: images, price, seller, price history and Deal Score per matching scan. */
+/** Listing detail: images, price, seller, price history chart and Smart Deal Score per scan. */
 export default function ListingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
@@ -74,7 +38,14 @@ export default function ListingScreen() {
   return (
     <>
       <Stack.Screen
-        options={{ headerRight: () => <WatchButton listingId={l.id} watched={l.watched} size={22} /> }}
+        options={{
+          headerRight: () => (
+            <View style={{ flexDirection: "row" }}>
+              <CompareToggle listingId={l.id} size={22} />
+              <WatchButton listingId={l.id} watched={l.watched} size={22} />
+            </View>
+          ),
+        }}
       />
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
         {images.length > 0 ? (
@@ -136,12 +107,12 @@ export default function ListingScreen() {
 
           <Card style={{ padding: 16, gap: 8 }}>
             <Text variant="heading">Price history</Text>
-            <PriceHistory points={l.price_history} />
+            <PriceHistory points={l.price_history} until={l.last_seen_at} />
           </Card>
 
           {l.matches.length > 0 ? (
             <Card style={{ padding: 16, gap: 12 }}>
-              <Text variant="heading">Deal Score</Text>
+              <Text variant="heading">Smart Deal Score</Text>
               {l.matches.map((m) => (
                 <View key={m.search_id} style={{ gap: 6 }}>
                   <View
@@ -152,6 +123,7 @@ export default function ListingScreen() {
                     </Link>
                     <Num style={{ fontSize: 18, fontWeight: "700" }}>{m.deal_score}</Num>
                   </View>
+                  <Text variant="subtle">{scoreBasis(m).text}</Text>
                   {Object.entries(m.score_breakdown).map(([k, v]) => (
                     <View key={k} style={{ flexDirection: "row", justifyContent: "space-between" }}>
                       <Text variant="subtle">{titleCase(k)}</Text>

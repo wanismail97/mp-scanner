@@ -14,6 +14,9 @@ class ListingMatchOut(BaseModel):
     search_id: uuid.UUID
     deal_score: int
     score_breakdown: dict[str, Any]
+    # How the score was computed: {"price_basis": "market", "market_median", "market_samples",
+    # "price_vs_market_pct"} or {"price_basis": "range"} (Phase 5).
+    score_details: dict[str, Any] = {}
     first_matched_at: datetime
     last_matched_at: datetime
 

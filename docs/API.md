@@ -53,6 +53,7 @@ Semua endpoint `/api/v1` memerlukan sesi kecuali `POST /auth/login`. Tanpa sesi 
 | POST | `/searches/{id}/resume` | Sambung semula |
 | GET | `/searches/{id}/runs` | Sejarah scan (dengan status setiap connector) |
 | GET | `/listings` | Listing feed — listing yang sepadan, setiap listing sekali (`?search_id=&marketplace=&sort=newest\|deal_score`) |
+| GET | `/listings/compare` | Banding 2–4 listing: `?ids=a&ids=b` → `list[ListingDetailOut]` mengikut susunan `ids` (422 jika kurang 2, lebih 4 atau berulang; 404 jika tiada) — Phase 5 |
 | GET | `/listings/{id}` | Detail listing + sejarah harga + imej + padanan + `watched` |
 | POST | `/listings/{id}/watch` | Tambah ke watchlist (201 baharu, 200 jika sudah ada) |
 | DELETE | `/listings/{id}/watch` | Buang dari watchlist (204, idempotent) — Phase 2 |
@@ -64,6 +65,16 @@ Semua endpoint `/api/v1` memerlukan sesi kecuali `POST /auth/login`. Tanpa sesi 
 | POST | `/devices` | Daftar peranti Android untuk push (201 baharu, 200 jika token sudah wujud) — Phase 3 |
 | GET | `/devices` | Peranti pengguna (`DeviceOut`, tanpa token) — Phase 3 |
 | DELETE | `/devices/{id}` | Nyahdaftar peranti (204, idempotent; dipanggil semasa log keluar) — Phase 3 |
+| GET | `/templates` | Templat carian pengguna (`TemplateOut {id, name, criteria, created_at, updated_at}`), ikut nama — Phase 5 |
+| POST | `/templates` | `{"name", "criteria"}` — `criteria` = medan `POST /searches` tanpa `name`, peraturan sama (201; 409 jika nama sudah wujud) — Phase 5 |
+| POST | `/searches/{id}/template` | `{"name"}` — simpan kriteria carian sedia ada sebagai templat (201 / 409) — Phase 5 |
+| PATCH | `/templates/{id}` | `{"name"?, "criteria"?}` — Phase 5 |
+| DELETE | `/templates/{id}` | 204 — Phase 5 |
+| GET | `/features` | Ciri pilihan pelayan: `{"telegram": bool, "keyword_suggestions": bool}` — Phase 5 |
+| GET | `/settings/telegram` | `{"available", "enabled", "chat_id"}` — `available` = bot token ditetapkan pada pelayan — Phase 5 |
+| PUT | `/settings/telegram` | `{"enabled": bool, "chat_id": "123456" \| "-100…" \| "@channel" \| null}` (422 jika `enabled` tanpa `chat_id`) — Phase 5 |
+| POST | `/settings/telegram/test` | Hantar mesej ujian → `{"ok": true}` (503 jika tiada bot token; 422 jika tiada chat ID atau Telegram menolak; 502 jika Telegram tidak dapat dihubungi) — Phase 5 |
+| POST | `/searches/keyword-suggestions` | Cadangan keyword AI (Claude): `{"name"?, "keywords", "required_keywords", "exclude_keywords"}` → `{"suggestions": [{"keyword", "reason"}]}`. Tiada yang ditambah secara automatik. 503 jika `MPS_ANTHROPIC_API_KEY` tiada; 422 tanpa keyword; 502 jika Claude gagal — Phase 5 |
 | GET | `/marketplaces` | Senarai marketplace |
 | PATCH | `/marketplaces/{id}` | `{"enabled": bool}` — marketplace dinyahaktif tidak boleh dipilih untuk carian baharu dan dilangkau oleh scheduler — Phase 2 |
 | GET | `/connectors` | Senarai connector + metadata (5.4), `requires_session`, `health_details` (termasuk `reason`), `config` (berkesan) dan `config_overrides` |
@@ -75,6 +86,51 @@ Semua endpoint `/api/v1` memerlukan sesi kecuali `POST /auth/login`. Tanpa sesi 
 | POST | `/connectors/{id}/test` | Dry-run carian connector (tiada data disimpan) |
 
 Setiap item listing (`ListingOut`) dalam feed, detail dan watchlist kini mengandungi `watched`.
+
+## Intelligence (Phase 5)
+
+### Smart Deal Score — `score_details`
+
+Setiap `ListingMatchOut` (dalam `matches` listing) mempunyai `score_details` yang menerangkan
+komponen harga (30 mata) Deal Score blueprint 8.2. Pemberat lain tidak berubah; jumlah kekal 100.
+
+```json
+{"price_basis": "market", "market_median": "1100.00", "market_samples": 8, "price_vs_market_pct": -12.3}
+```
+
+- `market`: harga dibanding median harga listing serupa yang telah dipadankan oleh carian yang
+  sama (mata wang sama, dilihat dalam 30 hari, sekurang-kurangnya 5 listing). Harga ≤ 70% median
+  = 30 mata; ≥ 130% median = 0; linear di antaranya (median = 15).
+- `range`: data pasaran belum cukup — kaedah asal (kedudukan dalam julat harga carian).
+  `{"price_basis": "range"}`.
+- Penapis harga min/max carian tetap terpakai dahulu.
+
+### Sintaks keyword lanjutan
+
+Boleh digunakan dalam `keywords`, `required_keywords` dan `exclude_keywords` (carian dan templat):
+
+| Sintaks | Maksud |
+|---------|--------|
+| `iphone 15` | Biasa: semua perkataan wujud (sebarang susunan), seperti sebelum ini |
+| `"iphone 15 pro"` | Frasa tepat: perkataan bersebelahan, mengikut susunan |
+| `galax*` | Prefix: perkataan yang bermula dengan `galax` |
+| `~samsung` | Kabur: membenarkan 1 kesilapan ejaan (perkataan ≥ 4 huruf), 2 untuk ≥ 8 huruf |
+
+Boleh digabung, cth. `"~samsnug galax*"`. Keyword mesti mengandungi sekurang-kurangnya satu huruf
+atau digit (422 jika tidak). Simbol sintaks dibuang daripada pertanyaan yang dihantar ke marketplace
+(`"iphone 15" ~pro` → `iphone 15 pro`); padanan sebenar dibuat oleh matching engine.
+
+### Amaran penurunan harga watchlist
+
+Apabila harga listing turun, setiap pengguna yang memerhatikannya (watchlist) menerima
+`price_drop` dengan `search_profile_id = null` dan `payload.source = "watchlist"` — kecuali pemilik
+carian yang sudah menerima `price_drop` untuk listing itu daripada carian tersebut.
+
+### Telegram
+
+Apabila `MPS_TELEGRAM_BOT_TOKEN` ditetapkan, setiap notifikasi baharu ditanda
+`telegram_status = pending`. Scheduler menghantarnya (`sendMessage`) kepada pengguna yang
+mengaktifkan Telegram dengan chat ID; selainnya `skipped`. Mesej: tajuk, badan dan URL listing.
 
 ## Peranti dan push Android (Phase 3)
 

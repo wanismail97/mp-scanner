@@ -7,7 +7,7 @@ cd backend
 MPS_DATABASE_URL=postgresql+asyncpg://user:pass@host:5432/db uv run alembic upgrade head
 ```
 
-Migration: `0001_initial_schema`, `0002_user_authentication` (Phase 2).
+Migration: lihat jadual di bawah (`0001`–`0004`).
 
 ## Migration
 
@@ -16,6 +16,7 @@ Migration: `0001_initial_schema`, `0002_user_authentication` (Phase 2).
 | `0001` | Skema awal (Phase 1) |
 | `0002` | Authentication pengguna (Phase 2) |
 | `0003` | Penghantaran push: `notifications.delivery_attempts`, index `ix_notifications_pending` (Phase 3) |
+| `0004` | Intelligence: jadual `search_templates`, `listing_matches.score_details`, `notifications.telegram_status` / `telegram_attempts` + index `ix_notifications_telegram_pending`, `users.telegram_chat_id` / `telegram_enabled` (Phase 5) |
 
 ## Jadual (blueprint 7.1)
 
@@ -38,6 +39,7 @@ Migration: `0001_initial_schema`, `0002_user_authentication` (Phase 2).
 | `notifications` | `user_id`, `search_profile_id`, `listing_id`, `scan_run_id`, `event_type`, `event_key` (unik), `title`, `body`, `payload`, `status` (`pending` / `sent` / `skipped` / `failed`), `delivery_attempts`, `created_at`, `sent_at`, `read_at` | Inbox + dedup (9.3); partial index `ix_notifications_pending` pada `created_at WHERE status='pending'` untuk penghantaran push |
 | `watchlists` | `user_id`, `listing_id`, `note` | Unik per (user, listing) |
 | `connector_sessions` | `connector_id`, `session_metadata`, `expires_at` | Sesi log masuk connector (Phase 4). Satu baris per connector. `session_metadata = {"v": 1, "ciphertext", "cookie_names", "cookie_count"}` — cookie disulitkan (Fernet, kunci HKDF daripada `MPS_AUTH_SECRET_KEY`); nilai tidak pernah disimpan dalam teks biasa |
+| `search_templates` | `user_id`, `name`, `criteria` (JSONB) | Templat carian (Phase 5). `criteria` = medan carian tanpa nama, disahkan seperti `POST /searches`. Unik `(user_id, name)` |
 | `scan_errors` | `scan_run_id`, `connector_id`, `attempt`, `error_type`, `message`, `details`, `retryable` | Setiap kegagalan / listing tidak sah |
 
 ## Kekangan penting
@@ -59,3 +61,6 @@ Migration: `0001_initial_schema`, `0002_user_authentication` (Phase 2).
 | `connectors.concurrency`, `timeout_seconds`, `max_attempts`, `config` | Concurrency setting per connector, job timeout, retry (6.5) |
 | `users.password_hash`, `is_active`, `last_login_at` | Authentication web dan Android (Phase 2). `password_hash` NULL = tidak boleh log masuk |
 | `notifications.delivery_attempts`, status `skipped` | Retry push FCM yang gagal sementara (had `MPS_PUSH_MAX_ATTEMPTS`). `skipped` = tiada peranti Android, semua token tidak sah, atau notifikasi lebih lama daripada `MPS_PUSH_MAX_AGE_SECONDS` (Phase 3) |
+| `listing_matches.score_details` | Asas komponen harga Smart Deal Score: `price_basis` (`market` / `range`), `market_median`, `market_samples`, `price_vs_market_pct` (Phase 5) |
+| `notifications.telegram_status`, `telegram_attempts` | Penghantaran Telegram berasingan daripada push: `NULL` (bot tidak dikonfigurasi ketika event), `pending`, `sent`, `skipped`, `failed` (Phase 5) |
+| `users.telegram_chat_id`, `telegram_enabled` | Tetapan Telegram pengguna (Settings). Bot token hanya dalam `.env` (Phase 5) |

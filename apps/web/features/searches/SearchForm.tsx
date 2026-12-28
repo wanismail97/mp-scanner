@@ -17,6 +17,7 @@ import { Card } from "~/components/Card";
 import { Chip, Field, Input, Select } from "~/components/Field";
 import { marketplacesQuery } from "~/services/api";
 import { KeywordInput } from "./KeywordInput";
+import { KeywordSuggestions, KeywordSyntaxHint } from "./KeywordSuggestions";
 
 function Section({
   title,
@@ -99,7 +100,13 @@ export function SearchForm({
           </Field>
           <Field
             label="Keywords"
-            hint="A listing must contain at least one of these."
+            hint={
+              <>
+                A listing must contain at least one of these.
+                <br />
+                <KeywordSyntaxHint />
+              </>
+            }
             error={errors.keywords}
           >
             {(id, invalid) => (
@@ -112,6 +119,13 @@ export function SearchForm({
               />
             )}
           </Field>
+          <KeywordSuggestions
+            name={v.name}
+            keywords={v.keywords}
+            requiredKeywords={v.requiredKeywords}
+            excludeKeywords={v.excludeKeywords}
+            onChange={(x) => set("keywords", x)}
+          />
           <Field
             label="Required keywords"
             hint="Optional. A listing must contain all of these."

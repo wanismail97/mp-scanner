@@ -16,6 +16,7 @@
   --color-warning: var(--mps-warning);
   --color-danger: var(--mps-danger);
   --color-info: var(--mps-info);
+  --color-chart: var(--mps-chart);
   --radius-sm: var(--mps-radius-sm);
   --radius-md: var(--mps-radius-md);
   --radius-lg: var(--mps-radius-lg);

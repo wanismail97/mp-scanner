@@ -5,13 +5,32 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from connectors.base.models import Coordinates
 from core.config import get_settings
 from core.enums import NotificationEventType
+from modules.matching.keywords import is_valid_keyword
 
-Keyword = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+def _check_keyword(value: str) -> str:
+    if not is_valid_keyword(value):
+        raise ValueError("keyword must contain at least one letter or number")
+    return value
+
+
+Keyword = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    AfterValidator(_check_keyword),
+]
 Condition = Literal["new", "like_new", "used", "refurbished", "for_parts"]
 Currency = Annotated[str, StringConstraints(pattern=r"^[A-Za-z]{3}$")]
 
@@ -45,8 +64,9 @@ class _SearchFields(BaseModel):
         return self
 
 
-class SearchCreate(_SearchFields):
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+class SearchCriteriaIn(_SearchFields):
+    """Every search setting except the name; also the body of a search template (Phase 5)."""
+
     keywords: list[Keyword] = Field(default_factory=list, max_length=50)
     required_keywords: list[Keyword] = Field(default_factory=list, max_length=50)
     exclude_keywords: list[Keyword] = Field(default_factory=list, max_length=50)
@@ -65,6 +85,41 @@ class SearchCreate(_SearchFields):
         if not self.keywords and not self.required_keywords:
             raise ValueError("At least one keyword or required keyword is needed")
         return self
+
+
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class SearchCreate(SearchCriteriaIn):
+    name: Name
+
+
+class TemplateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name
+    criteria: SearchCriteriaIn
+
+
+class TemplateUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name | None = None
+    criteria: SearchCriteriaIn | None = None
+
+
+class TemplateFromSearchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name
+
+
+class TemplateOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    criteria: SearchCriteriaIn
+    created_at: datetime
+    updated_at: datetime
 
 
 class SearchUpdate(_SearchFields):

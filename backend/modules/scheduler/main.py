@@ -11,6 +11,7 @@ from core.logging import configure_logging, get_logger
 from core.queue import close_valkey, get_valkey
 from modules.notifications.delivery import deliver_pending
 from modules.notifications.push import FcmSender, PushSender, ServiceAccount
+from modules.notifications.telegram import TelegramSender, deliver_telegram
 from modules.scheduler.service import tick
 
 log = get_logger(__name__)
@@ -47,6 +48,26 @@ async def push_loop(sender: PushSender, settings: Settings, stop: asyncio.Event)
             await asyncio.wait_for(stop.wait(), timeout=settings.push_interval_seconds)
 
 
+async def telegram_loop(sender: TelegramSender, settings: Settings, stop: asyncio.Event) -> None:
+    """Deliver pending notifications to Telegram until stopped (Phase 5)."""
+    while not stop.is_set():
+        try:
+            async with session_scope() as session:
+                stats = await deliver_telegram(session, sender, settings)
+            if stats.touched:
+                log.info(
+                    "telegram_delivery",
+                    sent=stats.sent,
+                    skipped=stats.skipped,
+                    failed=stats.failed,
+                    retried=stats.retried,
+                )
+        except Exception:
+            log.exception("telegram_delivery_failed")
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), timeout=settings.telegram_interval_seconds)
+
+
 async def main() -> None:
     configure_logging("scheduler")
     settings = get_settings()
@@ -59,10 +80,15 @@ async def main() -> None:
         loop.add_signal_handler(sig, stop.set)
     sender = build_push_sender(settings)
     push_task = asyncio.create_task(push_loop(sender, settings, stop)) if sender else None
+    telegram = TelegramSender(settings) if settings.telegram_bot_token else None
+    telegram_task = (
+        asyncio.create_task(telegram_loop(telegram, settings, stop)) if telegram else None
+    )
     log.info(
         "scheduler_started",
         tick_seconds=settings.scheduler_tick_seconds,
         push_enabled=sender is not None,
+        telegram_enabled=telegram is not None,
     )
     try:
         while not stop.is_set():
@@ -89,6 +115,10 @@ async def main() -> None:
             await push_task
         if sender is not None:
             await sender.aclose()
+        if telegram_task is not None:
+            await telegram_task
+        if telegram is not None:
+            await telegram.aclose()
         log.info("scheduler_stopped")
         await close_valkey()
         await dispose_engine()

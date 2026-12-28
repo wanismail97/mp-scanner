@@ -17,6 +17,8 @@ export const colors = {
     warning: "#F5B74F",
     danger: "#F2555A",
     info: "#5AB0F2",
+    /** Data series colour for charts (checked for contrast and lightness on the surface). */
+    chart: "#6E8EF7",
   },
   light: {
     background: "#F7F8FA",
@@ -32,6 +34,7 @@ export const colors = {
     warning: "#B7791F",
     danger: "#D33A3F",
     info: "#2B7FC2",
+    chart: "#3A5BD9",
   },
 } as const;
 

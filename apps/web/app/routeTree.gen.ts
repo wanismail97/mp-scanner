@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './../routes/__root'
 import { Route as AppRouteImport } from './../routes/_app'
 import { Route as LoginRouteImport } from './../routes/login'
 import { Route as AppIndexRouteImport } from './../routes/_app/index'
+import { Route as AppCompareRouteImport } from './../routes/_app/compare'
 import { Route as AppConnectorsRouteImport } from './../routes/_app/connectors'
 import { Route as AppDiscoverRouteImport } from './../routes/_app/discover'
 import { Route as AppHistoryRouteImport } from './../routes/_app/history'
@@ -35,6 +36,11 @@ const LoginRoute = LoginRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCompareRoute = AppCompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
   getParentRoute: () => AppRoute,
 } as any)
 const AppConnectorsRoute = AppConnectorsRouteImport.update({
@@ -91,6 +97,7 @@ const AppSearchesNewRoute = AppSearchesNewRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
+  '/compare': typeof AppCompareRoute
   '/connectors': typeof AppConnectorsRoute
   '/discover': typeof AppDiscoverRoute
   '/history': typeof AppHistoryRoute
@@ -104,6 +111,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/compare': typeof AppCompareRoute
   '/connectors': typeof AppConnectorsRoute
   '/discover': typeof AppDiscoverRoute
   '/history': typeof AppHistoryRoute
@@ -120,6 +128,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
+  '/_app/compare': typeof AppCompareRoute
   '/_app/connectors': typeof AppConnectorsRoute
   '/_app/discover': typeof AppDiscoverRoute
   '/_app/history': typeof AppHistoryRoute
@@ -137,6 +146,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/compare'
     | '/connectors'
     | '/discover'
     | '/history'
@@ -150,6 +160,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
+    | '/compare'
     | '/connectors'
     | '/discover'
     | '/history'
@@ -165,6 +176,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/login'
+    | '/_app/compare'
     | '/_app/connectors'
     | '/_app/discover'
     | '/_app/history'
@@ -204,6 +216,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/compare': {
+      id: '/_app/compare'
+      path: '/compare'
+      fullPath: '/compare'
+      preLoaderRoute: typeof AppCompareRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/connectors': {
@@ -280,6 +299,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppCompareRoute: typeof AppCompareRoute
   AppConnectorsRoute: typeof AppConnectorsRoute
   AppDiscoverRoute: typeof AppDiscoverRoute
   AppHistoryRoute: typeof AppHistoryRoute
@@ -294,6 +314,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppCompareRoute: AppCompareRoute,
   AppConnectorsRoute: AppConnectorsRoute,
   AppDiscoverRoute: AppDiscoverRoute,
   AppHistoryRoute: AppHistoryRoute,
