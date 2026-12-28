@@ -122,7 +122,10 @@ kecil boleh dibuat tanpa ubah kod. Kunci HTTP bersama:
 | `max_pages` | 2 | Halaman maksimum per keyword |
 | `health_query` | `iphone` | Carian health check |
 
-### ⚠️ Belum disahkan terhadap laman sebenar
+### ⚠️ Pengesahan terhadap laman sebenar
+
+**Facebook Marketplace** telah disahkan terhadap laman sebenar pada deploy pemilik (scan berjadual
+menjumpai dan memadankan listing sebenar tanpa ralat). Connector lain belum disahkan.
 
 Container pembangunan tidak boleh mencapai laman marketplace. Parser ditulis berdasarkan
 pengetahuan umum tentang struktur laman dan diuji dengan **fixture sintetik** (bertanda

@@ -60,7 +60,7 @@ Connector: Facebook Marketplace, Carousell, Mudah.my, Shopee, Lazada (lihat
 [`docs/CONNECTORS.md`](docs/CONNECTORS.md)). Semuanya **dinyahaktif secara lalai**: aktifkan di
 halaman **Marketplaces** dan **Connectors**, kemudian jalankan **Health check**.
 
-> ⚠️ Parser belum disahkan terhadap laman sebenar. Jika health menunjukkan `degraded`
+> ⚠️ Hanya Facebook Marketplace telah disahkan terhadap laman sebenar. Jika health menunjukkan `degraded`
 > (`no_listings_parsed`), struktur laman mungkin berbeza — URL dan parameter boleh dibetulkan
 > dalam **Connectors → Settings → Connector config**.
 
@@ -144,6 +144,46 @@ npm run export:android                       # bundle JS sahaja (semakan cepat t
 Pada skrin log masuk, masukkan alamat server MP Scanner (cth. `https://scanner.contoh.com`, atau
 `http://<IP-LAN>:8080` semasa pembangunan) dan akaun yang dicipta dengan CLI. Alamat lalai boleh
 ditetapkan semasa build dengan `EXPO_PUBLIC_API_URL`.
+
+### APK ujian dengan EAS Build (tanpa Android Studio)
+
+Profil `preview` dalam `apps/android/eas.json` membina **APK** untuk dipasang terus pada telefon.
+Profil ini **membenarkan pelayan `http://`** (pengecualian yang diluluskan pemilik, untuk ujian
+dengan pelayan tanpa HTTPS). Kata laluan dan token dihantar tanpa penyulitan, jadi gunakannya untuk
+ujian sahaja. Build lain kekal menyekat `http://`.
+
+Keperluan: akaun Expo percuma (https://expo.dev/signup), komputer dengan Node.js 22 dan git.
+
+1. Klon dan pasang:
+   ```bash
+   git clone https://github.com/wanismail97/mp-scanner.git
+   cd mp-scanner && npm install
+   cd apps/android
+   ```
+2. Log masuk dan cipta projek EAS:
+   ```bash
+   npx eas-cli@latest login
+   npx eas-cli@latest init
+   ```
+   Kerana konfigurasi aplikasi ialah `app.config.ts`, `eas init` tidak dapat menulis ID projek sendiri;
+   ia memaparkan `projectId` (format UUID). Salin ID itu ke `apps/android/eas.json` →
+   `build.preview.env.EAS_PROJECT_ID`. ID ini bukan rahsia.
+3. Bina APK:
+   ```bash
+   npx eas-cli@latest build --platform android --profile preview
+   ```
+   Jawab **Yes** apabila ditanya untuk menjana Android Keystore (disimpan oleh Expo). Build mengambil
+   masa kira-kira 10–30 minit (pelan percuma mempunyai giliran). Di akhir build, pautan dan kod QR
+   untuk memuat turun APK dipaparkan (juga di https://expo.dev, bahagian Builds).
+4. Pada telefon: buka pautan, muat turun APK, benarkan "Install unknown apps" untuk pelayar, dan
+   pasang.
+5. Buka aplikasi. Pada skrin log masuk, taip alamat pelayan **lengkap dengan `http://`**, cth.
+   `http://<IP-VPS>:8080` (tanpa awalan, aplikasi menganggap `https://`). Port tersebut mesti
+   terbuka pada firewall VPS.
+
+Tanpa `google-services.json` (fail ini tidak di-commit, jadi tidak dimuat naik ke EAS), push
+notification tidak aktif: amaran tetap muncul dalam tab Alerts, dan Telegram boleh digunakan untuk
+amaran segera.
 
 ### Push notification Android (FCM)
 

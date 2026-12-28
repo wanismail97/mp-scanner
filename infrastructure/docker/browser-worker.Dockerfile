@@ -15,8 +15,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
+# Chromium needs libatomic1, which Playwright's dependency list misses on this Debian release.
 RUN uv sync --frozen --no-dev --no-install-project --extra browser \
     && playwright install --with-deps chromium \
+    && apt-get install -y --no-install-recommends libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY . .

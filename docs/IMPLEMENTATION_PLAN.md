@@ -7,7 +7,7 @@ Mengikut blueprint seksyen 13 dan 16: satu fasa disiapkan dan diuji sebelum fasa
 | Phase 1 — Core Engine | **Siap** (diluluskan pemilik) |
 | Phase 2 — Web Dashboard | **Siap** (diluluskan pemilik) |
 | Phase 3 — Android App | **Siap** (diluluskan pemilik) |
-| Phase 4 — Automated Marketplace Connectors | **Siap** (diluluskan pemilik; belum disahkan terhadap laman sebenar) |
+| Phase 4 — Automated Marketplace Connectors | **Siap** (diluluskan pemilik; Facebook disahkan terhadap laman sebenar, connector lain belum) |
 | Phase 5 — Intelligence | **Siap** (diluluskan pemilik) |
 
 ## Phase 1 — Core Engine
@@ -151,6 +151,10 @@ Ujian:
    apabila dibaca di web (berkurang apabila dibaca di Android).
 5. **Notifikasi `pending` lama** — apabila push mula diaktifkan, notifikasi `pending` yang berumur kurang
    daripada `MPS_PUSH_MAX_AGE_SECONDS` (1 jam) akan dihantar; yang lebih lama ditanda `skipped`.
+6. **APK ujian (EAS Build):** profil `preview` dalam `apps/android/eas.json` membina APK. Atas
+   permintaan pemilik, profil ini membenarkan pelayan `http://` (`ANDROID_ALLOW_HTTP=true` →
+   `usesCleartextTraffic`) sebagai pengecualian khusus untuk ujian; build lain menyekatnya.
+   Langkah dalam README. Belum dibina dari persekitaran pembangunan (tiada akses ke perkhidmatan Expo).
 
 ## Phase 4 — Automated Marketplace Connectors
 
@@ -186,14 +190,18 @@ Ujian: backend 144 pytest (baharu: `tests/unit/test_connector_base.py`,
 
 ### Isu yang belum selesai (Phase 4)
 
-1. **Belum disahkan terhadap laman sebenar.** Parser dan URL berdasarkan pengetahuan umum dan
-   fixture sintetik. Langkah pengesahan: aktifkan connector, jalankan Health check dan Test di
+1. **Carousell, Mudah, Shopee dan Lazada belum disahkan terhadap laman sebenar.** Parser dan URL
+   berdasarkan pengetahuan umum dan fixture sintetik. **Facebook Marketplace disahkan** pada deploy
+   VPS pemilik (Docker Compose, `worker-browser`): 10 scan berjadual selesai tanpa ralat, contoh
+   satu run 100 listing dijumpai, 58 sepadan, 0 tidak sah; 225 listing Facebook dalam pangkalan
+   data. Langkah pengesahan: aktifkan connector, jalankan Health check dan Test di
    halaman Connectors; jika `degraded`, laraskan config atau kongsi HTML / JSON sebenar (tanpa
    data peribadi) untuk pembetulan parser.
 2. **Shopee dan Lazada** lazimnya menyekat permintaan automatik tanpa pengesahan pelayar; dijangka
    kerap `blocked`. Tiada pintasan akan dibina.
-3. **Imej Docker `worker-browser` belum dibina** dalam persekitaran ini (tiada daemon Docker);
-   `docker compose config` sah.
+3. **Imej Docker `worker-browser`** dibina dan berjalan pada VPS pemilik. Build pertama gagal kerana
+   Chromium memerlukan `libatomic1`, yang tidak dipasang oleh `playwright install --with-deps` pada
+   imej asas Debian semasa; Dockerfile kini memasangnya.
 4. **Facebook**: sesi perlu diperbaharui secara manual apabila tamat; risiko sekatan akaun.
 5. **Mudah**: nama parameter harga belum diketahui, jadi tidak dihantar (matcher tetap menapis).
 
