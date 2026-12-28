@@ -141,3 +141,8 @@ class ScanRunOut(BaseModel):
     finished_at: datetime | None
     error: str | None
     connectors: list[ScanRunConnectorOut]
+
+
+class ScanRunHistoryOut(ScanRunOut):
+    search_id: uuid.UUID
+    search_name: str

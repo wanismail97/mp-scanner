@@ -2,8 +2,26 @@
 
 Base path: `/api/v1`. Dokumentasi interaktif OpenAPI: `GET /docs` (dijana oleh FastAPI).
 
-Phase 1 tiada authentication (Phase 2). Semua permintaan bertindak sebagai pengguna pemilik
-yang ditetapkan oleh `MPS_DEFAULT_USER_EMAIL`.
+## Authentication (Phase 2)
+
+Semua endpoint `/api/v1` memerlukan sesi kecuali `POST /auth/login`. Tanpa sesi yang sah:
+`401 {"error": {"code": "unauthorized", ...}}`.
+
+- **Web**: `POST /auth/login` menetapkan cookie `mps_session` (HttpOnly, SameSite=Lax, `Secure`
+  apabila `MPS_AUTH_COOKIE_SECURE=true`). Dashboard memanggil API pada origin yang sama
+  (Nginx `/api` → service `api`), jadi tiada CORS.
+- **Android / klien lain**: hantar `Authorization: Bearer <access_token>` daripada respons login.
+- Token: JWT HS256 ditandatangani dengan `MPS_AUTH_SECRET_KEY`, tamat selepas
+  `MPS_AUTH_TOKEN_TTL_SECONDS` (lalai 7 hari). Kata laluan disimpan sebagai hash argon2id.
+- Had cubaan: selepas `MPS_AUTH_MAX_FAILED_LOGINS` (10) kegagalan bagi email + IP dalam
+  `MPS_AUTH_FAILED_LOGIN_WINDOW_SECONDS` (15 minit) → `429 too_many_requests`.
+- Tiada pendaftaran awam. Pengguna dicipta dengan CLI (lihat README).
+
+| Method | Endpoint | Fungsi |
+|--------|----------|--------|
+| POST | `/auth/login` | `{"email", "password"}` → `{"user", "access_token", "token_type": "bearer", "expires_at"}` + cookie |
+| POST | `/auth/logout` | 204, padam cookie |
+| GET | `/auth/me` | Pengguna semasa (`id`, `email`, `display_name`, `last_login_at`) |
 
 ## Konvensyen
 
@@ -17,7 +35,8 @@ yang ditetapkan oleh `MPS_DEFAULT_USER_EMAIL`.
   {"error": {"code": "validation_error", "message": "Request validation failed",
              "details": [...], "request_id": "…"}}
   ```
-  Kod: `validation_error` (422), `not_found` (404), `conflict` (409), `internal_error` (500).
+  Kod: `validation_error` (422), `unauthorized` (401), `not_found` (404), `conflict` (409),
+  `too_many_requests` (429), `internal_error` (500).
 - Harga dipulangkan sebagai string perpuluhan (cth. `"1200.00"`).
 
 ## Endpoint (blueprint seksyen 10)
@@ -36,13 +55,20 @@ yang ditetapkan oleh `MPS_DEFAULT_USER_EMAIL`.
 | GET | `/listings` | Listing feed — listing yang sepadan, setiap listing sekali (`?search_id=&marketplace=&sort=newest\|deal_score`) |
 | GET | `/listings/{id}` | Detail listing + sejarah harga + imej + padanan + `watched` |
 | POST | `/listings/{id}/watch` | Tambah ke watchlist (201 baharu, 200 jika sudah ada) |
+| DELETE | `/listings/{id}/watch` | Buang dari watchlist (204, idempotent) — Phase 2 |
+| GET | `/watchlist` | Watchlist pengguna, terbaru dahulu (`WatchlistItemOut {id, created_at, listing}`) — Phase 2 |
+| GET | `/runs` | Sejarah scan merentas semua carian (`?search_id=&status=`), dengan `search_id` dan `search_name` — Phase 2 |
 | GET | `/notifications` | Notification inbox (`?event_type=&unread_only=`) |
 | GET | `/marketplaces` | Senarai marketplace |
+| PATCH | `/marketplaces/{id}` | `{"enabled": bool}` — marketplace dinyahaktif tidak boleh dipilih untuk carian baharu dan dilangkau oleh scheduler — Phase 2 |
 | GET | `/connectors` | Senarai connector + metadata (5.4) |
+| PATCH | `/connectors/{id}` | Tetapan operasi: `enabled`, `concurrency` (1–50), `timeout_seconds` (5–3600), `max_attempts` (1–10) — Phase 2 |
 | GET | `/connectors/{id}/health` | Jalankan health check dan simpan status |
 | POST | `/connectors/{id}/test` | Dry-run carian connector (tiada data disimpan) |
 
-Tambahan operasi (di luar `/api/v1`): `GET /healthz` — semakan DB + Valkey untuk Docker health check.
+Setiap item listing (`ListingOut`) dalam feed, detail dan watchlist kini mengandungi `watched`.
+
+Tambahan operasi (di luar `/api/v1`): `GET /healthz` — semakan DB + Valkey untuk Docker health check (tidak memerlukan sesi).
 
 ## Cipta carian
 

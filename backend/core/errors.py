@@ -26,3 +26,13 @@ class Conflict(AppError):
 class ValidationFailed(AppError):
     status_code = 422
     code = "validation_error"
+
+
+class Unauthorized(AppError):
+    status_code = 401
+    code = "unauthorized"
+
+
+class TooManyRequests(AppError):
+    status_code = 429
+    code = "too_many_requests"

@@ -17,6 +17,23 @@ class MarketplaceOut(BaseModel):
     base_url: str | None
 
 
+class MarketplaceUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
+
+
+class ConnectorUpdate(BaseModel):
+    """Operational settings of a connector (blueprint 6.5: concurrency, timeout, retry)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool | None = None
+    concurrency: int | None = Field(default=None, ge=1, le=50)
+    timeout_seconds: int | None = Field(default=None, ge=5, le=3600)
+    max_attempts: int | None = Field(default=None, ge=1, le=10)
+
+
 class ConnectorOut(BaseModel):
     """Connector metadata (blueprint 5.4)."""
 

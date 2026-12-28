@@ -7,13 +7,13 @@ cd backend
 MPS_DATABASE_URL=postgresql+asyncpg://user:pass@host:5432/db uv run alembic upgrade head
 ```
 
-Migration semasa: `0001_initial_schema`.
+Migration: `0001_initial_schema`, `0002_user_authentication` (Phase 2).
 
 ## Jadual (blueprint 7.1)
 
 | Jadual | Medan utama | Nota |
 |--------|-------------|------|
-| `users` | `id`, `email` (unik), `display_name` | Phase 1: satu pengguna pemilik (tiada auth) |
+| `users` | `id`, `email` (unik), `display_name`, `password_hash`, `is_active`, `last_login_at` | Dicipta melalui CLI; `password_hash` argon2id (Phase 2) |
 | `devices` | `user_id`, `platform`, `push_token` (unik), `last_seen_at` | Digunakan dalam Phase 3 (FCM) |
 | `marketplaces` | `id` (slug), `name`, `enabled`, `base_url` | Diisi daripada connector registry |
 | `connectors` | `id`, `marketplace_id`, `execution_strategy`, `capabilities` (JSONB), `concurrency`, `timeout_seconds`, `max_attempts`, `config` (JSONB), `health_status`, `health_details`, `last_health_check_at` | Metadata disegerak daripada kod; tetapan operasi dikekalkan |
@@ -49,3 +49,4 @@ Migration semasa: `0001_initial_schema`.
 | `search_profiles.notification_json` | Medan "Notification preference" (11.4) |
 | `scan_run_connectors.attempt`, `deadline_at`, `enqueued_at` | Retry, timeout dan recovery selepas restart (6.5) |
 | `connectors.concurrency`, `timeout_seconds`, `max_attempts`, `config` | Concurrency setting per connector, job timeout, retry (6.5) |
+| `users.password_hash`, `is_active`, `last_login_at` | Authentication web dan Android (Phase 2). `password_hash` NULL = tidak boleh log masuk |

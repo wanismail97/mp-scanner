@@ -7,6 +7,7 @@ from api.schemas.connectors import (
     ConnectorOut,
     ConnectorTestIn,
     ConnectorTestOut,
+    ConnectorUpdate,
 )
 from connectors.base.models import SearchCriteria, SearchLocation
 from connectors.health import run_health_check, run_test_search
@@ -51,6 +52,18 @@ async def list_connectors(session: SessionDep) -> list[ConnectorOut]:
     available = set(available_connectors())
     rows = (await session.scalars(select(Connector).order_by(Connector.id))).all()
     return [_out(c, c.id in available) for c in rows]
+
+
+@router.patch("/{connector_id}", response_model=ConnectorOut)
+async def update_connector(
+    connector_id: str, body: ConnectorUpdate, session: SessionDep
+) -> ConnectorOut:
+    connector = await _get(session, connector_id)
+    for field, value in body.model_dump(exclude_unset=True, exclude_none=True).items():
+        setattr(connector, field, value)
+    await session.commit()
+    await session.refresh(connector)
+    return _out(connector, connector.id in available_connectors())
 
 
 @router.get("/{connector_id}/health", response_model=ConnectorHealthOut)

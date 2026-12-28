@@ -1,6 +1,6 @@
 # Seni Bina — MP Scanner
 
-Dokumen ini menerangkan seni bina yang **telah dibina** setakat Phase 1 (Core Engine).
+Dokumen ini menerangkan seni bina yang **telah dibina** setakat Phase 2 (Core Engine + Web Dashboard).
 Sumber keperluan: [`PRD.md`](PRD.md) (Master Blueprint v1.1).
 
 ## 1. Service
@@ -12,7 +12,8 @@ Sumber keperluan: [`PRD.md`](PRD.md) (Master Blueprint v1.1).
 | `worker-http` | `python -m workers.main --queue http`             | Jalankan connector bukan-browser dan pipeline listing |
 | `worker-browser` | `python -m workers.main --queue browser`       | Disediakan dalam kod; service Docker ditambah dalam Phase 4 |
 | `postgres`    | PostgreSQL 16                                     | Data kekal |
-| `valkey`      | Valkey 8 (AOF aktif)                              | Queue, delayed retry, concurrency lease, isyarat batal |
+| `valkey`      | Valkey 8 (AOF aktif)                              | Queue, delayed retry, concurrency lease, isyarat batal, had cubaan login |
+| `nginx`       | Nginx 1.27 (imej `web.Dockerfile`)                | Hidang web dashboard (SPA statik) dan proxy `/api`, `/healthz` ke `api` |
 
 API, scheduler dan worker ialah proses berasingan yang berkongsi satu codebase (`backend/`).
 
@@ -99,3 +100,49 @@ Semua konfigurasi melalui environment variable berawalan `MPS_` (lihat `backend/
 ## 8. Logging
 
 `structlog` dengan output JSON (satu baris per event) yang mengandungi `service`, `request_id` (API), `scan_run_id`, `connector_id` dan sebagainya.
+
+## 9. Authentication (Phase 2)
+
+- `backend/core/security.py`: hash kata laluan argon2id, token JWT HS256 (`sub`, `iat`, `exp`, `jti`).
+- `backend/api/dependencies/user.py`: `get_current_user` membaca `Authorization: Bearer` dahulu, kemudian
+  cookie `mps_session`. Semua router `/api/v1` kecuali `auth` dilindungi pada peringkat router.
+- `backend/api/routes/auth.py`: login (had cubaan dalam Valkey, kunci `mps:login-failures:{email}:{ip}`),
+  logout, `me`.
+- `backend/core/cli.py`: `create-user` dan `set-password`. Tiada pendaftaran awam.
+- Uvicorn dijalankan dengan `--proxy-headers`; Nginx menulis ganti `X-Forwarded-For` dengan alamat klien
+  supaya had cubaan login menggunakan IP sebenar. Port API hanya terikat pada `127.0.0.1`.
+
+## 10. Web dashboard (`apps/web/`, Phase 2)
+
+| Lapisan | Pilihan |
+|---------|---------|
+| Framework | TanStack Start 1.170 (React 19, TanStack Router file-based) dalam mod SPA |
+| Data | TanStack Query; polling `refetchInterval` 10–30 s untuk status scan dan listing |
+| Gaya | Tailwind CSS 4; token reka bentuk daripada `packages/ui-tokens` (tema gelap lalai, tema terang pilihan) |
+| API | `packages/api-client` (openapi-fetch) dengan jenis daripada `packages/shared-types` (dijana daripada OpenAPI) |
+| Ujian | Vitest (unit, jsdom) dan Playwright (e2e terhadap backend sebenar) |
+| Lint | Biome |
+
+Semua route dirender di pelayar (`defaultSsr: false`, `spa.enabled`). Build menghasilkan fail statik
+(`apps/web/dist/client`, shell `_shell.html`) yang dihidang oleh Nginx; tiada pelayan Node dalam
+production. Dashboard dan API berada pada origin yang sama, jadi cookie HttpOnly berfungsi tanpa CORS.
+
+Struktur:
+
+```text
+apps/web/
+├── app/          router, start (SSR off), styles.css, routeTree.gen.ts (dijana)
+├── routes/       __root, login, _app (layout + semakan sesi) dan halaman di bawah _app/
+├── components/   UI asas: Button, Card, Field, StatusBadge, Pagination, States, Icon
+├── features/     auth, searches (borang New Scan, tindakan jadual), listings, runs, connectors
+├── services/     api.ts (query TanStack), format.ts, theme.ts
+└── tests/        unit/ (Vitest) dan e2e/ (Playwright)
+packages/
+├── shared-types/ openapi.json + api.d.ts (dijana: npm run generate:types)
+├── api-client/   createApiClient, unwrap → ApiError, fieldErrors
+└── ui-tokens/    warna, radius, motion, statusTone; tokens.css dijana daripada index.ts
+```
+
+Navigasi mengikut blueprint 11.3: Overview, Search Profiles, Discover, Watchlist, Scan History,
+Marketplaces, Connectors, Settings. Borang New Scan mengikut 11.4.
+

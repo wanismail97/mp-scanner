@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node"],
+    "baseUrl": ".",
+    "paths": { "~/*": ["./*"] }
+  },
+  "include": ["app", "routes", "components", "features", "services", "tests", "*.ts"]
+}

@@ -35,6 +35,7 @@ class ListingOut(BaseModel):
     first_seen_at: datetime
     last_seen_at: datetime
     best_deal_score: int | None = None
+    watched: bool = False
     matches: list[ListingMatchOut] = []
 
 
@@ -47,10 +48,15 @@ class PricePointOut(BaseModel):
 class ListingDetailOut(ListingOut):
     images: list[str]
     price_history: list[PricePointOut]
-    watched: bool
 
 
 class WatchOut(BaseModel):
     id: uuid.UUID
     listing_id: uuid.UUID
     created_at: datetime
+
+
+class WatchlistItemOut(BaseModel):
+    id: uuid.UUID
+    created_at: datetime
+    listing: ListingOut

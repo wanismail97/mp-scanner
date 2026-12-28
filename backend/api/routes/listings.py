@@ -2,8 +2,7 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Response, status
-from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import Select, func, select
 
 from api.dependencies.db import SessionDep
 from api.dependencies.pagination import PaginationDep
@@ -18,12 +17,15 @@ from api.schemas.listings import (
 )
 from connectors.base.models import Seller
 from core.errors import NotFound
-from core.models import Listing, ListingMatch, ListingPrice, SearchProfile, Watchlist
+from core.models import Listing, ListingMatch, ListingPrice, SearchProfile
+from modules.watchlists import service as watchlists
 
 router = APIRouter(prefix="/listings", tags=["listings"])
 
 
-def _listing_out(listing: Listing, matches: list[ListingMatch]) -> dict[str, object]:
+def listing_out_fields(
+    listing: Listing, matches: list[ListingMatch], *, watched: bool = False
+) -> dict[str, object]:
     loc = listing.location_json or {}
     return {
         "id": listing.id,
@@ -42,6 +44,7 @@ def _listing_out(listing: Listing, matches: list[ListingMatch]) -> dict[str, obj
         "first_seen_at": listing.first_seen_at,
         "last_seen_at": listing.last_seen_at,
         "best_deal_score": max((m.deal_score for m in matches), default=None),
+        "watched": watched,
         "matches": [
             ListingMatchOut(
                 search_id=m.search_profile_id,
@@ -55,7 +58,7 @@ def _listing_out(listing: Listing, matches: list[ListingMatch]) -> dict[str, obj
     }
 
 
-def _user_matches(user_id: uuid.UUID):  # type: ignore[no-untyped-def]
+def user_matches(user_id: uuid.UUID) -> Select[ListingMatch]:
     return (
         select(ListingMatch)
         .join(SearchProfile, SearchProfile.id == ListingMatch.search_profile_id)
@@ -100,9 +103,7 @@ async def listing_feed(
     ).all()
     ids = [x.id for x in listings]
     match_rows = (
-        (
-            await session.scalars(_user_matches(user.id).where(ListingMatch.listing_id.in_(ids)))
-        ).all()
+        (await session.scalars(user_matches(user.id).where(ListingMatch.listing_id.in_(ids)))).all()
         if ids
         else []
     )
@@ -110,8 +111,12 @@ async def listing_feed(
     for m in match_rows:
         if search_id is None or m.search_profile_id == search_id:
             by_listing.setdefault(m.listing_id, []).append(m)
+    watched = await watchlists.watched_ids(session, user.id, ids)
     return Page(
-        items=[ListingOut(**_listing_out(x, by_listing.get(x.id, []))) for x in listings],
+        items=[
+            ListingOut(**listing_out_fields(x, by_listing.get(x.id, []), watched=x.id in watched))
+            for x in listings
+        ],
         page=paging.page,
         page_size=paging.page_size,
         total=total,
@@ -133,7 +138,7 @@ async def get_listing(
     matches = list(
         (
             await session.scalars(
-                _user_matches(user.id).where(ListingMatch.listing_id == listing_id)
+                user_matches(user.id).where(ListingMatch.listing_id == listing_id)
             )
         ).all()
     )
@@ -144,17 +149,14 @@ async def get_listing(
             .order_by(ListingPrice.observed_at)
         )
     ).all()
-    watched = await session.scalar(
-        select(Watchlist.id).where(Watchlist.user_id == user.id, Watchlist.listing_id == listing_id)
-    )
+    watched = bool(await watchlists.watched_ids(session, user.id, [listing_id]))
     return ListingDetailOut(
-        **_listing_out(listing, matches),
+        **listing_out_fields(listing, matches, watched=watched),
         images=[i.url for i in listing.images],
         price_history=[
             PricePointOut(price=p.price, currency=p.currency, observed_at=p.observed_at)
             for p in prices
         ],
-        watched=watched is not None,
     )
 
 
@@ -163,18 +165,17 @@ async def watch_listing(
     listing_id: uuid.UUID, session: SessionDep, user: CurrentUser, response: Response
 ) -> WatchOut:
     await _get_listing(session, listing_id)
-    inserted = (
-        await session.execute(
-            insert(Watchlist)
-            .values(id=uuid.uuid4(), user_id=user.id, listing_id=listing_id)
-            .on_conflict_do_nothing(index_elements=["user_id", "listing_id"])
-            .returning(Watchlist.id)
-        )
-    ).scalar_one_or_none()
+    entry, created = await watchlists.watch(session, user.id, listing_id)
     await session.commit()
-    watch = await session.scalar(
-        select(Watchlist).where(Watchlist.user_id == user.id, Watchlist.listing_id == listing_id)
-    )
-    assert watch is not None
-    response.status_code = status.HTTP_201_CREATED if inserted else status.HTTP_200_OK
-    return WatchOut(id=watch.id, listing_id=watch.listing_id, created_at=watch.created_at)
+    response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+    return WatchOut(id=entry.id, listing_id=entry.listing_id, created_at=entry.created_at)
+
+
+@router.delete("/{listing_id}/watch", status_code=status.HTTP_204_NO_CONTENT)
+async def unwatch_listing(
+    listing_id: uuid.UUID, session: SessionDep, user: CurrentUser
+) -> Response:
+    await _get_listing(session, listing_id)
+    await watchlists.unwatch(session, user.id, listing_id)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -15,8 +15,9 @@ from connectors.sync import sync_connector_registry
 from core.config import get_settings
 from core.database import dispose_engine, get_engine, session_scope
 from core.enums import WorkerQueue
-from core.models import Base, Connector
+from core.models import Base, Connector, User
 from core.queue import close_valkey, get_valkey, queue_key
+from core.security import hash_password
 from main import create_app
 from modules.scheduler.service import TickStats, tick
 from workers.jobs import ScanJob
@@ -51,16 +52,32 @@ async def _clean() -> AsyncIterator[None]:
     async with session_scope() as s:
         await s.execute(text(f"TRUNCATE {tables} CASCADE"))
         await sync_connector_registry(s)
+        s.add(User(email=OWNER_EMAIL, display_name="Owner", password_hash=OWNER_HASH))
     await get_valkey().flushdb()
     yield
 
 
+OWNER_EMAIL = "owner@example.com"
+OWNER_PASSWORD = "correct horse battery"
+OWNER_HASH = hash_password(OWNER_PASSWORD)
+
+
 @pytest.fixture
-async def client() -> AsyncIterator[httpx.AsyncClient]:
+async def anon_client() -> AsyncIterator[httpx.AsyncClient]:
     app = create_app()
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
+
+
+@pytest.fixture
+async def client(anon_client: httpx.AsyncClient) -> httpx.AsyncClient:
+    """Client logged in as the owner (session cookie)."""
+    r = await anon_client.post(
+        "/api/v1/auth/login", json={"email": OWNER_EMAIL, "password": OWNER_PASSWORD}
+    )
+    assert r.status_code == 200, r.text
+    return anon_client
 
 
 async def set_mock_config(config: dict[str, Any], **fields: Any) -> None:

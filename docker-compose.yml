@@ -1,5 +1,5 @@
-# MP Scanner — Phase 1 (Core Engine) services.
-# web, nginx and worker-browser are added in later phases (see docs/IMPLEMENTATION_PLAN.md).
+# MP Scanner services: core engine (Phase 1) and web dashboard behind Nginx (Phase 2).
+# worker-browser is added in a later phase (see docs/IMPLEMENTATION_PLAN.md).
 
 x-logging: &logging
   driver: json-file
@@ -66,7 +66,9 @@ services:
 
   api:
     <<: *backend
-    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+    # Nginx is the only proxy in front of the API; it sets X-Forwarded-For to the client address.
+    command:
+      ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -104,6 +106,21 @@ services:
     deploy:
       resources:
         limits: { cpus: "1.0", memory: 512m }
+
+  nginx:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+    image: mp-scanner-web:local
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+    logging: *logging
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128m }
 
 volumes:
   postgres-data:
