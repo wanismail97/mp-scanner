@@ -60,7 +60,7 @@ Connector: Facebook Marketplace, Carousell, Mudah.my, Shopee, Lazada (lihat
 [`docs/CONNECTORS.md`](docs/CONNECTORS.md)). Semuanya **dinyahaktif secara lalai**: aktifkan di
 halaman **Marketplaces** dan **Connectors**, kemudian jalankan **Health check**.
 
-> ⚠️ Parser belum disahkan terhadap laman sebenar. Jika health menunjukkan `degraded`
+> ⚠️ Hanya Facebook Marketplace telah disahkan terhadap laman sebenar. Jika health menunjukkan `degraded`
 > (`no_listings_parsed`), struktur laman mungkin berbeza — URL dan parameter boleh dibetulkan
 > dalam **Connectors → Settings → Connector config**.
 
