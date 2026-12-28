@@ -24,3 +24,10 @@ Selepas mengubah schema API: `npm run generate:types` dan commit `packages/share
 Biome tidak memformat Markdown (`biome.json`); jangan formatkan `docs/PRD.md`.
 
 Kemas kini dokumentasi dalam `docs/` apabila schema atau API berubah.
+
+## Pull request dan merge
+
+Kebenaran tetap daripada pemilik: setiap kerja yang siap dihantar melalui pull request ke `main`
+dan **terus di-merge** (merge commit) tanpa menunggu kelulusan, selepas semua semakan di atas lulus
+dan pull request boleh di-merge tanpa konflik. Laporkan pautan pull request dan hasil merge. Jangan
+merge jika semakan gagal; laporkan kepada pemilik.
