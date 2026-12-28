@@ -23,7 +23,12 @@ Nota: blueprint 5.2 menggunakan `dict`; pelaksanaan menggunakan model bertaip
 Setiap connector mengisytiharkan `metadata: ConnectorMetadata` (5.4): `id`, `name`,
 `marketplace_id`, `execution_strategy`, `capabilities` (`supports_search`,
 `supports_listing_details`, `supports_price_tracking`, `supports_location_filter`,
-`supports_pagination`) dan nilai lalai `concurrency`, `timeout_seconds`, `max_attempts`.
+`supports_pagination`, `requires_session`) dan nilai lalai `concurrency`, `timeout_seconds`,
+`max_attempts`, `enabled_by_default`.
+
+Constructor: `BaseConnector(config, *, session=None)`. `config` ialah override daripada
+`connectors.config` dan disahkan dengan `config_model` (Pydantic, `extra="forbid"`). `session`
+ialah sesi tersimpan (dinyahsulit) untuk connector `requires_session`.
 
 ### Execution strategy dan routing worker
 
@@ -37,8 +42,10 @@ ke queue `browser` (browser worker); yang lain ke queue `http`. UI tidak perlu t
 | `ConnectorUnavailable` | Ya |
 | `ConnectorTimeout` | Ya |
 | `RateLimited(retry_after_seconds)` | Ya (menghormati `retry_after`) |
-| `ParseError` | Tidak |
+| `ParseError` | Tidak (struktur halaman berubah) |
 | `ConfigurationError` | Tidak |
+| `Blocked` | Tidak — marketplace menyekat (challenge / akses ditolak). Connector ditanda `down` (`reason: blocked`) |
+| `SessionRequired` | Tidak — sesi log masuk tiada / tamat. Connector ditanda `down` (`reason: session_required`) |
 
 Item yang gagal dinormalisasi direkod dalam `scan_errors` (`InvalidListing`) dan dilangkau;
 ia tidak menggagalkan keseluruhan scan.
@@ -48,9 +55,83 @@ ia tidak menggagalkan keseluruhan scan.
 `connectors/registry.py` menyenaraikan connector yang ada dalam kod. Semasa API, scheduler
 dan worker bermula, `connectors/sync.py` menyegerakkan metadata ke jadual `marketplaces` dan
 `connectors`. Tetapan operasi dalam DB (`enabled`, `concurrency`, `timeout_seconds`,
-`max_attempts`, `config`) tidak ditimpa.
+`max_attempts`, `config`) tidak ditimpa. Marketplace sebenar dimasukkan dalam keadaan
+**dinyahaktif** (`enabled_by_default = False`); pemilik mengaktifkannya di halaman Marketplaces
+dan Connectors. Hanya `mock` aktif secara lalai.
 
-### Menambah connector baharu (Phase 4)
+## Infrastruktur bersama (Phase 4)
+
+| Fail | Fungsi |
+|------|--------|
+| `base/http.py` | `HttpFetcher` (httpx): jarak minimum antara permintaan per connector per proses (`min_request_interval_seconds`), retry dalam permintaan untuk ralat rangkaian / 5xx (`request_retries`), pemetaan status (429 → `RateLimited` dengan `Retry-After`, 401 → `SessionRequired`, 403 → `Blocked`, 5xx → `ConnectorUnavailable`, 4xx lain → `ConnectorError`), pengesan halaman challenge |
+| `base/http_connector.py` | `HttpConnector`: gelung keyword × halaman, dedupe, berhenti apabila halaman tidak membawa item baharu atau `max_results` dicapai; health check standard |
+| `base/extract.py` | Pembantu parser: harga RM, negeri Malaysia, tarikh, `__NEXT_DATA__`, JSON dalam `<script>`, JSON-LD, pautan (selectolax) |
+| `base/browser.py` | `BrowserRuntime` (Playwright Chromium, satu context per carian dengan cookie sesi), pengumpul respons JSON |
+| `sessions.py` | Sesi tersulit dalam `connector_sessions` |
+
+### Health check
+
+Setiap connector sebenar menjalankan **satu carian sebenar** (`health_query`, lalai "iphone"):
+
+| Keputusan | Status | `reason` |
+|-----------|--------|----------|
+| Listing diparse dan dinormalisasi | `ready` | — |
+| Halaman dikenali tetapi tiada listing | `degraded` | `no_listings_parsed` |
+| Listing gagal dinormalisasi | `degraded` | `normalize_failed` |
+| Disekat | `down` | `blocked` |
+| Sesi tiada / tamat | `down` | `session_required` |
+| Ralat lain | `down` | `error` |
+
+Worker juga menanda connector `down` apabila scan gagal kerana `Blocked` atau `SessionRequired`
+(`health_details` mengandungi `reason`, `error`, `scan_run_id`).
+
+### Dasar sekatan (tiada bypass)
+
+Connector **tidak** memintas perlindungan anti-bot: tiada penyelesaian CAPTCHA, tiada
+stealth / fingerprint evasion, tiada putaran proxy. Apabila disekat, connector berhenti,
+melaporkan `blocked`, dan worker tidak mencuba semula. Kadar permintaan dihadkan (lalai 3 s
+antara permintaan, `concurrency` 1).
+
+### Sesi log masuk (`connector_sessions`)
+
+Untuk connector `requires_session` (Facebook). Pemilik mengeksport cookie daripada pelayar yang
+telah log masuk (contoh: sambungan Cookie-Editor → Export JSON) dan menampalnya di halaman
+Connectors → Session (`PUT /connectors/{id}/session`). Format diterima: senarai cookie
+(Cookie-Editor / Playwright), objek `{"cookies": [...]}` (Playwright `storage_state`) atau
+header `Cookie: a=b; c=d`.
+
+Cookie disulitkan (Fernet; kunci diterbitkan dengan HKDF-SHA256 daripada
+`MPS_AUTH_SECRET_KEY`) sebelum disimpan. API hanya memulangkan ringkasan (bilangan dan nama
+cookie, tarikh tamat), tidak pernah nilai. Menukar `MPS_AUTH_SECRET_KEY` menjadikan sesi lama
+tidak boleh dibaca — tampal semula.
+
+### Konfigurasi (`connectors.config`)
+
+Semua URL, laluan dan nama parameter boleh diubah melalui `PATCH /connectors/{id}`
+(`{"config": {...}}`, hanya kunci yang berbeza daripada lalai; `{}` = lalai). Ini disengajakan:
+struktur laman **belum disahkan terhadap laman sebenar** (lihat di bawah), jadi pembetulan
+kecil boleh dibuat tanpa ubah kod. Kunci HTTP bersama:
+
+| Kunci | Lalai | Fungsi |
+|-------|-------|--------|
+| `base_url` | ikut connector | Asas URL |
+| `user_agent` | `MPS_CONNECTOR_USER_AGENT` | User-Agent |
+| `request_timeout_seconds` | 20 | Timeout satu permintaan |
+| `min_request_interval_seconds` | 3 | Jarak minimum antara permintaan |
+| `request_retries` | 1 | Retry segera untuk ralat rangkaian / 5xx |
+| `max_pages` | 2 | Halaman maksimum per keyword |
+| `health_query` | `iphone` | Carian health check |
+
+### ⚠️ Belum disahkan terhadap laman sebenar
+
+Container pembangunan tidak boleh mencapai laman marketplace. Parser ditulis berdasarkan
+pengetahuan umum tentang struktur laman dan diuji dengan **fixture sintetik** (bertanda
+"SYNTHETIC" dalam `connectors/<id>/tests/fixtures/`), bukan tangkapan halaman sebenar. Parser
+mencari data berstruktur dahulu (`__NEXT_DATA__`, `window.initialState`, JSON dalam script,
+JSON-LD) dan pautan HTML sebagai sandaran. Halaman tanpa data yang dikenali menimbulkan
+`ParseError` supaya perubahan susun atur kelihatan dalam health (`degraded` / `down`).
+
+### Menambah connector baharu
 
 1. Cipta `backend/connectors/<id>/` mengikut struktur di atas.
 2. Laksanakan `BaseConnector` dan isytiharkan `metadata`.
@@ -88,3 +169,96 @@ Konfigurasi (`connectors.config`, JSONB):
 | `fail_times` | `0` | Gagal N kali dahulu (uji retry) |
 | `fail_retryable` | `true` | Jenis kegagalan simulasi |
 | `healthy` | `true` | Keputusan `health_check` |
+
+---
+
+## Connector: `facebook` — Facebook Marketplace
+
+| Perkara | Nilai |
+|---------|-------|
+| Execution strategy | `browser` (queue `browser`, service `worker-browser`) |
+| Capabilities | search, price tracking, location filter, pagination (scroll), **requires session** |
+| Lalai | concurrency 1, timeout 180 s, max attempts 2 |
+
+Aliran: Playwright Chromium dibuka dengan cookie sesi pemilik → `/marketplace/{location}/search/
+?query=…&sortBy=creation_time_descend&exact=false&radius=…&minPrice=…&maxPrice=…` → semak akses
+(halaman login → `SessionRequired`; `/checkpoint/` → `Blocked`) → kumpul listing daripada JSON
+terbenam dalam halaman dan respons `/api/graphql/` semasa scroll (`max_scrolls`) → nod
+dengan `marketplace_listing_title` + `id`; item terjual / tersembunyi dilangkau.
+
+Lokasi: negeri carian dipetakan ke slug bandar (`locations`, contoh Kedah → `alorsetar`,
+Pulau Pinang → `penang`); lalai `kualalumpur`. Radius daripada carian atau `default_radius_km` (40).
+
+Sesi: cookie `c_user` dan `xs` wajib. `expires_at` = tarikh tamat terawal antara keduanya.
+Tanpa sesi, health = `down / session_required` dan browser tidak dibuka.
+
+> Menggunakan akaun peribadi untuk automasi melanggar terma Meta; akaun mungkin disekat.
+> Pemilik telah menerima risiko ini.
+
+Config: `base_url`, `search_path`, `default_location`, `locations`, `default_radius_km`, `sort`,
+`max_scrolls` (3), `scroll_wait_seconds` (2), `navigation_timeout_seconds` (45), `skip_sold`,
+`user_agent`, `health_query`. Pelayar: `MPS_BROWSER_EXECUTABLE_PATH`, `MPS_BROWSER_HEADLESS`.
+
+## Connector: `carousell` — Carousell Malaysia
+
+| Perkara | Nilai |
+|---------|-------|
+| Execution strategy | `http` |
+| Capabilities | search, price tracking |
+| Lalai | concurrency 1, timeout 120 s, max attempts 3 |
+
+`GET /search/{query}?sort_by=3&price_start=…&price_end=…` (terbaru dahulu). Parser membaca
+`window.initialState` / `__NEXT_DATA__` / JSON script untuk objek `listingCard` (medan biasa
+atau blok paparan `belowFold` / `aboveFold`), sandaran pautan `/p/…-{id}/`. Satu halaman
+(`max_pages` 1) kerana halaman seterusnya dimuat melalui API dalaman. Tiada penapis lokasi.
+
+Config: `search_path`, `sort_param`, `sort_newest_value`, `price_min_param`, `price_max_param`,
+`listing_path`, `extra_params`.
+
+## Connector: `mudah` — Mudah.my
+
+| Perkara | Nilai |
+|---------|-------|
+| Execution strategy | `http` |
+| Capabilities | search, price tracking, location filter, pagination |
+| Lalai | concurrency 1, timeout 120 s, max attempts 3 |
+
+`GET /{region}/for-sale?q=…&o={page}` — region daripada negeri carian (`regions`, contoh
+Pulau Pinang → `penang`), lalai `malaysia`. Parser: `__NEXT_DATA__` → JSON script → JSON-LD →
+pautan iklan `…-{id}.htm`. Parameter harga tidak dihantar secara lalai (`price_min_param` /
+`price_max_param` = `null`) kerana namanya belum disahkan; penapisan harga tetap dibuat oleh
+matcher.
+
+Config: `search_path`, `default_region`, `regions`, `query_param`, `page_param`,
+`price_min_param`, `price_max_param`, `extra_params`.
+
+## Connector: `shopee` — Shopee Malaysia
+
+| Perkara | Nilai |
+|---------|-------|
+| Execution strategy | `http` (endpoint JSON) |
+| Capabilities | search, price tracking, location filter, pagination |
+| Lalai | concurrency 1, timeout 120 s, max attempts 2 |
+
+`GET /api/v4/search/search_items?keyword=…&by=ctime&order=desc&limit=60&newest={offset}
+&price_min=…&price_max=…&locations={negeri}`. Harga dibahagi `price_scale` (100000).
+`external_id` = `{shopid}.{itemid}`. Kod `error` bukan sifar (contoh 90309999, pengesahan
+anti-bot) → `Blocked`. Shopee lazimnya memerlukan pengesahan untuk API ini, jadi connector ini
+dijangka kerap `blocked`.
+
+Config: `search_api_path`, `page_size`, `sort_by`, `image_base_url`, `price_scale`,
+`send_location_filter`, `extra_params`.
+
+## Connector: `lazada` — Lazada Malaysia
+
+| Perkara | Nilai |
+|---------|-------|
+| Execution strategy | `http` (endpoint JSON) |
+| Capabilities | search, price tracking, pagination |
+| Lalai | concurrency 1, timeout 120 s, max attempts 2 |
+
+`GET /catalog/?ajax=true&q=…&page=…&price={min}-{max}`. Parser membaca `mods.listItems`;
+halaman seterusnya selagi `page × pageSize < totalResults`. Halaman "punish" / slider
+(`_____tmd_____`, `x5secdata`, `punish`) → `Blocked`.
+
+Config: `catalog_path`, `sort`, `extra_params`.

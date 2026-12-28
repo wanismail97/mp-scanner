@@ -1,27 +1,32 @@
-"""Current user. Phase 1 has no authentication (Phase 2), so every request acts as the
-single configured owner of this personal edition."""
+"""Current user, from the session cookie (web) or an `Authorization: Bearer` header (Android)."""
 
 from typing import Annotated
 
-from fastapi import Depends
-from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert
+from fastapi import Depends, Request
 
 from api.dependencies.db import SessionDep
 from core.config import get_settings
+from core.errors import Unauthorized
 from core.models import User
+from core.security import decode_access_token
 
 
-async def get_current_user(session: SessionDep) -> User:
-    email = get_settings().default_user_email
-    user = await session.scalar(select(User).where(User.email == email))
-    if user is None:
-        await session.execute(
-            insert(User).values(email=email, display_name="Owner").on_conflict_do_nothing()
-        )
-        await session.commit()
-        user = await session.scalar(select(User).where(User.email == email))
-    assert user is not None
+def token_from_request(request: Request) -> str | None:
+    header = request.headers.get("Authorization", "")
+    scheme, _, value = header.partition(" ")
+    if scheme.lower() == "bearer" and value:
+        return value.strip()
+    return request.cookies.get(get_settings().auth_cookie_name)
+
+
+async def get_current_user(request: Request, session: SessionDep) -> User:
+    token = token_from_request(request)
+    user_id = decode_access_token(token) if token else None
+    if user_id is None:
+        raise Unauthorized("Authentication required")
+    user = await session.get(User, user_id)
+    if user is None or not user.is_active:
+        raise Unauthorized("Authentication required")
     return user
 
 

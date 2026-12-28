@@ -29,7 +29,14 @@ from core.enums import (
     queue_for_strategy,
 )
 from core.logging import get_logger
-from core.models import Connector, ScanRun, ScanRunConnector, ScanSchedule, SearchProfile
+from core.models import (
+    Connector,
+    Marketplace,
+    ScanRun,
+    ScanRunConnector,
+    ScanSchedule,
+    SearchProfile,
+)
 from modules.notifications.events import NotificationEvent
 from modules.notifications.service import emit
 from modules.scheduler.finalize import finalize_run
@@ -90,8 +97,12 @@ async def _enabled_connectors(session: AsyncSession, profile: SearchProfile) -> 
     available = set(available_connectors())
     rows = (
         await session.scalars(
-            select(Connector).where(
-                Connector.marketplace_id.in_(marketplace_ids), Connector.enabled.is_(True)
+            select(Connector)
+            .join(Marketplace, Marketplace.id == Connector.marketplace_id)
+            .where(
+                Connector.marketplace_id.in_(marketplace_ids),
+                Connector.enabled.is_(True),
+                Marketplace.enabled.is_(True),
             )
         )
     ).all()

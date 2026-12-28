@@ -1,7 +1,8 @@
 """Synchronise connectors registered in code into the `marketplaces` and `connectors` tables.
 
 Only metadata is written; operational settings changed in the database (enabled,
-concurrency, timeout, config) are preserved on later syncs.
+concurrency, timeout, config) are preserved on later syncs. New real marketplaces are inserted
+disabled (`enabled_by_default`), so nothing contacts a marketplace until the owner enables it.
 """
 
 from sqlalchemy import case, update
@@ -23,6 +24,7 @@ async def sync_connector_registry(session: AsyncSession) -> list[str]:
                 id=meta.marketplace_id,
                 name=meta.marketplace_name,
                 base_url=meta.marketplace_base_url,
+                enabled=meta.enabled_by_default,
             )
             .on_conflict_do_update(
                 index_elements=[Marketplace.id],
@@ -37,6 +39,7 @@ async def sync_connector_registry(session: AsyncSession) -> list[str]:
                 name=meta.name,
                 execution_strategy=meta.execution_strategy.value,
                 capabilities=meta.capabilities.model_dump(),
+                enabled=meta.enabled_by_default,
                 concurrency=meta.default_concurrency,
                 timeout_seconds=meta.default_timeout_seconds,
                 max_attempts=meta.default_max_attempts,

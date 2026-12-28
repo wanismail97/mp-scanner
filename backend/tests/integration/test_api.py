@@ -89,15 +89,25 @@ async def test_pagination(client: httpx.AsyncClient) -> None:
 
 async def test_marketplaces_and_connectors(client: httpx.AsyncClient) -> None:
     r = await client.get("/api/v1/marketplaces")
-    assert [m["id"] for m in r.json()] == ["mock"]
+    markets = {m["id"]: m for m in r.json()}
+    assert set(markets) == {"facebook", "carousell", "mudah", "shopee", "lazada", "mock"}
+    # Real marketplaces start disabled; only the mock marketplace is enabled.
+    assert [k for k, m in markets.items() if m["enabled"]] == ["mock"]
     r = await client.get("/api/v1/connectors")
-    (conn,) = r.json()
-    assert conn["id"] == "mock" and conn["available"] and conn["execution_strategy"] == "mock"
+    conns = {c["id"]: c for c in r.json()}
+    conn = conns["mock"]
+    assert conn["available"] and conn["execution_strategy"] == "mock" and conn["enabled"]
     assert conn["supports_search"] is True
+    assert conns["facebook"]["execution_strategy"] == "browser"
+    assert conns["facebook"]["requires_session"] is True
+    assert not any(c["enabled"] for k, c in conns.items() if k != "mock")
     r = await client.get("/api/v1/connectors/mock/health")
     assert r.status_code == 200 and r.json()["health_status"] == "ready"
     r = await client.get("/api/v1/connectors")
-    assert r.json()[0]["health_status"] == "ready"
+    assert {c["id"]: c for c in r.json()}["mock"]["health_status"] == "ready"
+    # A disabled connector is not contacted by a health check.
+    r = await client.get("/api/v1/connectors/shopee/health")
+    assert r.json()["health_status"] == "disabled"
     assert (await client.get("/api/v1/connectors/nope/health")).status_code == 404
 
 

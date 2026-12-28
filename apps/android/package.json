@@ -1,0 +1,46 @@
+{
+  "name": "@mp-scanner/android",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "export:android": "expo export --platform android --output-dir dist/android",
+    "export:web-preview": "expo export --platform web --output-dir dist/web-preview",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@expo/vector-icons": "15.0.2",
+    "@mp-scanner/api-client": "*",
+    "@mp-scanner/shared-types": "*",
+    "@mp-scanner/ui-tokens": "*",
+    "@tanstack/react-query": "5.109.0",
+    "expo": "58.1.5",
+    "expo-constants": "58.0.16",
+    "expo-device": "58.0.5",
+    "expo-linking": "58.0.18",
+    "expo-notifications": "58.1.12",
+    "expo-router": "58.1.2",
+    "expo-secure-store": "58.0.4",
+    "expo-status-bar": "58.0.6",
+    "expo-system-ui": "58.0.7",
+    "expo-web-browser": "58.1.0",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "5.11.1",
+    "react-native-screens": "4.31.0"
+  },
+  "devDependencies": {
+    "@expo/metro-runtime": "58.0.19",
+    "@react-native/jest-preset": "0.88.2",
+    "@testing-library/react-native": "14.2.0",
+    "@types/jest": "30.0.0",
+    "jest": "30.5.2",
+    "jest-expo": "58.0.18",
+    "react-dom": "19.3.0",
+    "react-native-web": "0.21.4",
+    "test-renderer": "1.3.4"
+  }
+}

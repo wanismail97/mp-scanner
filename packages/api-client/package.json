@@ -1,0 +1,23 @@
+{
+  "name": "@mp-scanner/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./format": "./src/format.ts",
+    "./search-form": "./src/searchForm.ts",
+    "./insights": "./src/insights.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mp-scanner/shared-types": "*",
+    "openapi-fetch": "0.17.0"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}

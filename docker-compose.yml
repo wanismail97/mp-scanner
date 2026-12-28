@@ -1,5 +1,6 @@
-# MP Scanner — Phase 1 (Core Engine) services.
-# web, nginx and worker-browser are added in later phases (see docs/IMPLEMENTATION_PLAN.md).
+# MP Scanner services: core engine (Phase 1), web dashboard behind Nginx (Phase 2),
+# Android push delivery from the scheduler (Phase 3), marketplace connectors with a
+# Playwright browser worker (Phase 4).
 
 x-logging: &logging
   driver: json-file
@@ -66,7 +67,9 @@ services:
 
   api:
     <<: *backend
-    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+    # Nginx is the only proxy in front of the API; it sets X-Forwarded-For to the client address.
+    command:
+      ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -88,6 +91,9 @@ services:
   scheduler:
     <<: *backend
     command: ["python", "-m", "modules.scheduler.main"]
+    # Firebase service account for FCM push (see README "Push notification Android").
+    volumes:
+      - ./secrets:/run/secrets/mps:ro
     depends_on:
       migrate: { condition: service_completed_successfully }
       valkey: { condition: service_healthy }
@@ -104,6 +110,37 @@ services:
     deploy:
       resources:
         limits: { cpus: "1.0", memory: 512m }
+
+  worker-browser:
+    <<: *backend
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/browser-worker.Dockerfile
+    image: mp-scanner-browser-worker:local
+    command: ["python", "-m", "workers.main", "--queue", "browser"]
+    # Chromium needs more shared memory than Docker's 64 MB default.
+    shm_size: 1gb
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      valkey: { condition: service_healthy }
+    deploy:
+      resources:
+        limits: { cpus: "1.5", memory: 1536m }
+
+  nginx:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+    image: mp-scanner-web:local
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+    logging: *logging
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128m }
 
 volumes:
   postgres-data:

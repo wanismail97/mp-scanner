@@ -6,3 +6,18 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 node_modules/
+dist/
+.output/
+.tanstack/
+.vite/
+test-results/
+playwright-report/
+*.tsbuildinfo
+
+# Expo / Android
+.expo/
+apps/android/android/
+apps/android/ios/
+google-services.json
+*.keystore
+secrets/

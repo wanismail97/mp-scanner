@@ -1,7 +1,8 @@
 """Notification engine: stores each event exactly once in the notification inbox.
 
-Delivery channels (FCM push, web realtime, Telegram) are later phases; they will read
-`pending` notifications from this table.
+Rows start `pending`; `modules.notifications.delivery` pushes them to Android devices (FCM).
+When a Telegram bot token is configured, rows also start with `telegram_status = pending` and
+`modules.notifications.telegram` sends them to the owner's Telegram chat (Phase 5).
 """
 
 import uuid
@@ -10,6 +11,7 @@ from collections.abc import Sequence
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.config import get_settings
 from core.enums import DEFAULT_NOTIFICATION_EVENTS, NotificationEventType, NotificationStatus
 from core.logging import get_logger
 from core.models import Notification, SearchProfile
@@ -48,6 +50,9 @@ async def emit(
             body=event.body,
             payload=event.payload,
             status=NotificationStatus.PENDING.value,
+            telegram_status=(
+                NotificationStatus.PENDING.value if get_settings().telegram_bot_token else None
+            ),
         )
         .on_conflict_do_nothing(index_elements=[Notification.event_key])
         .returning(Notification.id)

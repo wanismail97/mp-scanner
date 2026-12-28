@@ -11,6 +11,7 @@ Guarantees:
 
 import asyncio
 import contextlib
+import dataclasses
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
@@ -19,12 +20,20 @@ from sqlalchemy import select
 from valkey.asyncio import Valkey
 
 from connectors.base.connector import BaseConnector
-from connectors.base.exceptions import ConnectorError, ConnectorTimeout, RateLimited
+from connectors.base.exceptions import (
+    Blocked,
+    ConnectorError,
+    ConnectorTimeout,
+    RateLimited,
+    SessionRequired,
+)
 from connectors.registry import get_connector_class
+from connectors.sessions import load_session
 from core.config import Settings, get_settings
 from core.database import db_now, session_scope
 from core.enums import (
     ConnectorRunStatus,
+    HealthStatus,
     NotificationEventType,
     ScanRunStatus,
     ScheduleStatus,
@@ -32,6 +41,7 @@ from core.enums import (
 )
 from core.logging import get_logger
 from core.models import Connector, ScanError, ScanRun, ScanRunConnector, ScanSchedule, SearchProfile
+from modules.matching.market import market_reference
 from modules.notifications.events import NotificationEvent
 from modules.notifications.service import emit
 from modules.scheduler.finalize import finalize_run
@@ -65,6 +75,7 @@ class ClaimedJob:
     profile_id: uuid.UUID
     user_id: uuid.UUID
     profile_name: str
+    session_data: dict[str, object] | None = None
 
 
 class Worker:
@@ -154,6 +165,11 @@ class Worker:
             if run.status == ScanRunStatus.QUEUED:
                 run.status = ScanRunStatus.RUNNING.value
                 run.started_at = now
+            session_data = (
+                await load_session(session, connector.id)
+                if (connector.capabilities or {}).get("requires_session")
+                else None
+            )
             return ClaimedJob(
                 job=job,
                 attempt=src.attempt,
@@ -163,6 +179,7 @@ class Worker:
                 profile_id=profile.id,
                 user_id=profile.user_id,
                 profile_name=profile.name,
+                session_data=session_data,
             )
 
     # ---------------------------------------------------------------- execute
@@ -233,11 +250,14 @@ class Worker:
     async def _execute(self, claimed: ClaimedJob) -> PipelineStats:
         job = claimed.job
         cls = get_connector_class(job.connector_id)
-        connector = cls(claimed.connector_config)
+        connector = cls(claimed.connector_config, session=claimed.session_data)
         stats = PipelineStats()
         async with session_scope() as session:
             profile = await session.get_one(SearchProfile, claimed.profile_id)
-            match_profile = build_match_profile(profile)
+            match_profile = dataclasses.replace(
+                build_match_profile(profile),
+                market=await market_reference(session, profile.id, profile.currency),
+            )
         await connector.initialize()
         try:
             raw_items = await self._run_search(connector, claimed)
@@ -335,6 +355,17 @@ class Worker:
                     retryable=retryable,
                 )
             )
+            if isinstance(exc, Blocked | SessionRequired):
+                # Surface it on the Connectors page until the next successful health check.
+                connector = await session.get(Connector, job.connector_id)
+                if connector is not None:
+                    connector.health_status = HealthStatus.DOWN.value
+                    connector.health_details = {
+                        "reason": "blocked" if isinstance(exc, Blocked) else "session_required",
+                        "error": str(exc)[:500],
+                        "scan_run_id": str(job.scan_run_id),
+                    }
+                    connector.last_health_check_at = now
             if src.status != ConnectorRunStatus.RUNNING:
                 return
             src.error = f"{type(exc).__name__}: {exc}"[:2000]

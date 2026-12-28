@@ -8,13 +8,20 @@ import math
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
 from connectors.base.models import Coordinates, NormalizedListing, SearchLocation
 from modules.matching.keywords import TextIndex, keyword_in
+from modules.matching.market import MIN_MARKET_SAMPLES, MarketReference
 
 WEIGHTS = {"keyword": 30, "price": 30, "location": 15, "condition": 15, "freshness": 10}
 
 CONDITION_FAMILY = {"like_new": "used", "refurbished": "used"}
+
+# Smart Deal Score: price / market median at or below FULL_SCORE_RATIO earns the full price
+# points, at or above ZERO_SCORE_RATIO none; linear in between (1.0 = median = half points).
+FULL_SCORE_RATIO = 0.7
+ZERO_SCORE_RATIO = 1.3
 
 
 @dataclass(frozen=True)
@@ -28,6 +35,7 @@ class MatchProfile:
     location: SearchLocation | None = None
     conditions: tuple[str, ...] = ()
     marketplaces: tuple[str, ...] = ()
+    market: MarketReference | None = None
 
 
 @dataclass
@@ -36,6 +44,28 @@ class MatchResult:
     score: int = 0
     breakdown: dict[str, float] = field(default_factory=dict)
     reasons: list[str] = field(default_factory=list)
+    details: dict[str, Any] = field(default_factory=dict)
+
+
+def market_comparison(profile: MatchProfile, listing: NormalizedListing) -> dict[str, Any] | None:
+    """Listing price relative to the market median, when there is a usable reference."""
+    m = profile.market
+    if (
+        m is None
+        or m.samples < MIN_MARKET_SAMPLES
+        or m.median <= 0
+        or listing.price is None
+        or listing.currency != m.currency
+    ):
+        return None
+    ratio = float(listing.price / m.median)
+    return {
+        "price_basis": "market",
+        "market_median": str(m.median),
+        "market_samples": m.samples,
+        "price_vs_market_pct": round((ratio - 1) * 100, 1),
+        "ratio": ratio,
+    }
 
 
 def haversine_km(a: Coordinates, b: Coordinates) -> float:
@@ -85,6 +115,13 @@ def _price_rule(profile: MatchProfile, listing: NormalizedListing) -> tuple[bool
         return False, 0, f"price {price} below minimum {lo}"
     if hi is not None and price > hi:
         return False, 0, f"price {price} above maximum {hi}"
+    market = market_comparison(profile, listing)
+    if market is not None:
+        span = ZERO_SCORE_RATIO - FULL_SCORE_RATIO
+        fraction = min(max((ZERO_SCORE_RATIO - market["ratio"]) / span, 0.0), 1.0)
+        pct = market["price_vs_market_pct"]
+        side = "below" if pct < 0 else "above"
+        return True, w * fraction, f"{abs(pct)}% {side} market median {market['market_median']}"
     if lo is not None and hi is not None:
         ratio = float((hi - price) / (hi - lo)) if hi > lo else 1.0
         return True, w / 3 + (2 * w / 3) * ratio, "price within range"
@@ -162,4 +199,12 @@ def evaluate(
 
     breakdown["freshness"] = round(_freshness_score(listing, first_seen_at, now), 2)
     total = round(sum(breakdown.values()))
-    return MatchResult(True, score=min(total, 100), breakdown=breakdown, reasons=reasons)
+    market = market_comparison(profile, listing)
+    if market is not None:
+        market.pop("ratio")
+        details: dict[str, Any] = market
+    else:
+        details = {"price_basis": "range"}
+    return MatchResult(
+        True, score=min(total, 100), breakdown=breakdown, reasons=reasons, details=details
+    )

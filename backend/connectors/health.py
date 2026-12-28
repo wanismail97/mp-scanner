@@ -10,11 +10,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from connectors.base.exceptions import ConnectorError
 from connectors.base.models import NormalizedListing, SearchCriteria
 from connectors.registry import available_connectors
+from connectors.sessions import load_session
 from core.database import db_now
 from core.enums import HealthStatus
 from core.models import Connector
 from modules.listings.normalizer import prepare_listing
 from workers.pipeline import INVALID_LISTING_ERRORS, normalize_raw
+
+
+async def session_for(session: AsyncSession, connector: Connector) -> dict[str, Any] | None:
+    if not (connector.capabilities or {}).get("requires_session"):
+        return None
+    return await load_session(session, connector.id)
 
 
 async def run_health_check(
@@ -26,7 +33,7 @@ async def run_health_check(
     elif not connector.enabled:
         status, details = HealthStatus.DISABLED.value, {"message": "Disabled"}
     else:
-        instance = cls(connector.config)
+        instance = cls(connector.config, session=await session_for(session, connector))
         try:
             await instance.initialize()
             async with asyncio.timeout(connector.timeout_seconds):
@@ -53,13 +60,15 @@ class TestResult:
     error: str | None
 
 
-async def run_test_search(connector: Connector, criteria: SearchCriteria) -> TestResult:
+async def run_test_search(
+    connector: Connector, criteria: SearchCriteria, session_data: dict[str, Any] | None = None
+) -> TestResult:
     """Run a search without storing anything (dry run)."""
     cls = available_connectors().get(connector.id)
     start = time.perf_counter()
     if cls is None:
         return TestResult(False, 0, [], 0, "Connector not available in this build")
-    instance = cls(connector.config)
+    instance = cls(connector.config, session=session_data)
     results: list[NormalizedListing] = []
     invalid = 0
     try:

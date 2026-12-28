@@ -1,0 +1,44 @@
+/* Generated from src/index.ts by scripts/build-css.ts — do not edit by hand. */
+/* Light theme: set data-theme="light" on <html>. */
+:root {
+  --mps-background: #0B0D10;
+  --mps-surface: #12151A;
+  --mps-surface-raised: #181C22;
+  --mps-border: #232831;
+  --mps-text: #E8EAED;
+  --mps-text-muted: #9097A1;
+  --mps-text-subtle: #5F6670;
+  --mps-accent: #7C9CFF;
+  --mps-accent-contrast: #0B0D10;
+  --mps-success: #3DD68C;
+  --mps-warning: #F5B74F;
+  --mps-danger: #F2555A;
+  --mps-info: #5AB0F2;
+  --mps-chart: #6E8EF7;
+  --mps-radius-sm: 6px;
+  --mps-radius-md: 10px;
+  --mps-radius-lg: 14px;
+  --mps-radius-full: 9999px;
+  --mps-motion-fast: 120ms;
+  --mps-motion-base: 180ms;
+  --mps-easing: cubic-bezier(0.2, 0, 0, 1);
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --mps-background: #F7F8FA;
+  --mps-surface: #FFFFFF;
+  --mps-surface-raised: #FFFFFF;
+  --mps-border: #E3E6EB;
+  --mps-text: #14171C;
+  --mps-text-muted: #5B626C;
+  --mps-text-subtle: #8A919B;
+  --mps-accent: #3A5BD9;
+  --mps-accent-contrast: #FFFFFF;
+  --mps-success: #1A9E5F;
+  --mps-warning: #B7791F;
+  --mps-danger: #D33A3F;
+  --mps-info: #2B7FC2;
+  --mps-chart: #3A5BD9;
+  color-scheme: light;
+}

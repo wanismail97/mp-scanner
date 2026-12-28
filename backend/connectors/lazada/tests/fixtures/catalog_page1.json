@@ -1,0 +1,32 @@
+{
+ "_note": "SYNTHETIC fixture: expected structure, not captured from the live site.",
+ "mainInfo": {
+  "totalResults": "45",
+  "pageSize": "40",
+  "page": "1"
+ },
+ "mods": {
+  "listItems": [
+   {
+    "itemId": "3567890123",
+    "name": "Apple iPhone 15 Pro",
+    "price": "4899.00",
+    "priceShow": "RM4,899.00",
+    "image": "https://img.lazcdn.example/p1.jpg",
+    "location": "Selangor",
+    "itemUrl": "//www.lazada.com.my/products/apple-iphone-15-pro-i3567890123.html",
+    "sellerName": "Apple Store",
+    "sellerId": "1001"
+   },
+   {
+    "itemId": "3567890124",
+    "name": "iPhone 15 Pro Silicone Case",
+    "price": "39.90",
+    "image": "https://img.lazcdn.example/p2.jpg",
+    "location": "Overseas",
+    "itemUrl": "//www.lazada.com.my/products/case-i3567890124.html",
+    "sellerName": "CaseMart"
+   }
+  ]
+ }
+}

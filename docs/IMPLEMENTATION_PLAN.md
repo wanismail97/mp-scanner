@@ -4,11 +4,11 @@ Mengikut blueprint seksyen 13 dan 16: satu fasa disiapkan dan diuji sebelum fasa
 
 | Fasa | Status |
 |------|--------|
-| Phase 1 — Core Engine | **Siap** (menunggu semakan pemilik) |
-| Phase 2 — Web Dashboard | Belum bermula |
-| Phase 3 — Android App | Belum bermula |
-| Phase 4 — Automated Marketplace Connectors | Belum bermula |
-| Phase 5 — Intelligence | Belum bermula |
+| Phase 1 — Core Engine | **Siap** (diluluskan pemilik) |
+| Phase 2 — Web Dashboard | **Siap** (diluluskan pemilik) |
+| Phase 3 — Android App | **Siap** (diluluskan pemilik) |
+| Phase 4 — Automated Marketplace Connectors | **Siap** (diluluskan pemilik; belum disahkan terhadap laman sebenar) |
+| Phase 5 — Intelligence | **Siap** (diluluskan pemilik) |
 
 ## Phase 1 — Core Engine
 
@@ -53,11 +53,187 @@ Android dan Web (push notification, pengurusan melalui UI) ialah Phase 2 dan 3.
 
 ### Isu yang belum selesai / untuk fasa seterusnya
 
-1. **Authentication** — Phase 2. Phase 1 menggunakan seorang pengguna pemilik (`MPS_DEFAULT_USER_EMAIL`).
+1. ~~**Authentication**~~ — siap dalam Phase 2.
 2. **Penghantaran notifikasi** (FCM, web realtime WebSocket/SSE, Telegram) — Phase 2/3/5. Phase 1 hanya menyimpan event dalam inbox (`status = pending`).
-3. **Browser worker** — kod routing dan `--queue browser` sedia; service `worker-browser` (Playwright + Chromium) serta `backend/browser/` ditambah dalam Phase 4 bersama connector pertama yang memerlukannya.
-4. **Deployment penuh** — Nginx, service `web`, backup automatik PostgreSQL dan monitoring CPU/RAM/storage belum disediakan (blueprint 15). Docker Compose Phase 1 sudah ada health check, restart policy, resource limit, log rotation, persistent volume dan konfigurasi environment.
+3. **Browser worker** — kod routing dan `--queue browser` sedia; service `worker-browser` (Playwright + Chromium) ditambah dalam Phase 4 (runtime dalam `backend/connectors/base/browser.py`).
+4. **Deployment penuh** — ~~Nginx dan web~~ (siap dalam Phase 2); backup automatik PostgreSQL dan monitoring CPU/RAM/storage belum disediakan (blueprint 15). Docker Compose Phase 1 sudah ada health check, restart policy, resource limit, log rotation, persistent volume dan konfigurasi environment.
 5. **Docker image belum dibina dalam persekitaran pembangunan ini** (tiada Docker daemon). `docker compose config` sah; service diuji sebagai proses biasa terhadap PostgreSQL 16 dan pelayan serasi Redis/Valkey.
 6. **Ujian integrasi dijalankan terhadap Redis 7** (protokol serasi Valkey) kerana binari Valkey tiada dalam persekitaran ini.
 7. **Padanan lokasi** — tanpa koordinat, padanan berdasarkan teks negeri/bandar; listing yang hanya menyebut nama bandar lain dalam negeri yang sama mungkin ditolak. Geocoding belum dirancang dalam blueprint.
-8. **`packages/` dan `apps/`** — dicipta dalam Phase 2/3.
+8. ~~**`packages/` dan `apps/`**~~ — `apps/web` dan `packages/` dicipta dalam Phase 2; `apps/android` dalam Phase 3.
+
+## Phase 2 — Web Dashboard
+
+| Item blueprint | Status | Lokasi |
+|----------------|--------|--------|
+| TanStack Start setup | ✅ | `apps/web/vite.config.ts`, `apps/web/app/`, npm workspaces (`package.json`) |
+| Authentication | ✅ | `backend/core/security.py`, `backend/api/routes/auth.py`, `backend/core/cli.py`, migration `0002`, `apps/web/routes/login.tsx`, `apps/web/routes/_app.tsx` |
+| Dashboard | ✅ | `apps/web/routes/_app/index.tsx` (Overview) |
+| Search Manager | ✅ | `apps/web/routes/_app/searches/`, `apps/web/features/searches/` (borang New Scan 11.4, edit, padam) |
+| Scan Scheduler UI | ✅ | Interval/tempoh dalam borang; Start / Pause / Resume / Restart; ringkasan jadual (`ScheduleSummary`) |
+| Listing feed | ✅ | `apps/web/routes/_app/discover.tsx`, `listings/$listingId.tsx`, `watchlist.tsx` |
+| Scan history | ✅ | `apps/web/routes/_app/history.tsx`, sejarah per carian; `GET /runs` |
+| Marketplace management | ✅ | `apps/web/routes/_app/marketplaces.tsx`; `PATCH /marketplaces/{id}`; scheduler melangkau marketplace dinyahaktif |
+| Connector health | ✅ | `apps/web/routes/_app/connectors.tsx`; health check, dry-run test, tetapan (`PATCH /connectors/{id}`) |
+
+**Hasil yang disahkan:** semua fungsi pengurusan boleh digunakan melalui Web — log masuk, cipta
+carian, mula/jeda/sambung, lihat padanan dan sejarah harga, watchlist, sejarah scan, aktif/nyahaktif
+marketplace dan connector, health check dan ujian connector.
+
+Ujian:
+
+- Backend: 64 ujian pytest (termasuk `tests/integration/test_auth.py`, `test_web_endpoints.py`).
+- Frontend unit (Vitest): `apps/web/tests/unit/` (borang, format, input keyword), `packages/api-client`,
+  `packages/ui-tokens` (tokens.css selari dengan sumber).
+- E2E (Playwright, `apps/web/tests/e2e/dashboard.spec.ts`): dijalankan terhadap backend sebenar,
+  melalui Vite dev server dan juga build production di belakang Nginx.
+
+### Isu yang belum selesai / untuk fasa seterusnya (Phase 2)
+
+1. **Realtime** — blueprint menyenaraikan WebSocket/SSE sebagai teknologi realtime, tetapi tidak sebagai
+   item Phase 2. Dashboard menggunakan polling (10–30 s). WebSocket/SSE boleh ditambah apabila pemilik bersetuju.
+2. **Web notification** (blueprint 9.2) — notifikasi dipaparkan dalam kad "Alerts" di Overview (dibaca daripada
+   inbox). Tiada endpoint "tanda sudah dibaca" dalam blueprint seksyen 10, jadi kiraan "Unread" tidak berkurang.
+   *(Phase 3: endpoint `POST /notifications/{id}/read` dan `/read-all` ditambah untuk Notification Center
+   Android; web belum menggunakannya.)*
+   Notifikasi pelayar (Web Push) belum dibina.
+3. **Imej web dan Nginx belum dibina dengan Docker** (tiada daemon). Konfigurasi Nginx diuji dengan Nginx 1.24
+   tempatan terhadap build production dan API sebenar; ujian e2e lulus melaluinya.
+4. **HTTPS** — Nginx mendengar pada HTTP (`WEB_PORT`, lalai 8080). TLS (cth. Certbot) termasuk dalam
+   kerja deployment production (blueprint 15). Tetapkan `MPS_AUTH_COOKIE_SECURE=true` apabila HTTPS aktif.
+5. **Mock connector** menjana `item_id` daripada keyword + indeks sahaja. Dua carian dengan keyword sama tetapi
+   julat harga berbeza berkongsi listing yang sama dan harganya berubah-ubah antara scan. Ini hanya data ujian.
+
+## Phase 3 — Android App
+
+| Item blueprint | Status | Lokasi |
+|----------------|--------|--------|
+| Expo setup | ✅ | `apps/android/` (Expo SDK 58, expo-router, `app.config.ts`, Metro/Babel/Jest config); React tunggal 19.3.0 dalam monorepo (`overrides`) |
+| Authentication | ✅ | `apps/android/app/login.tsx`, `hooks/useSession.tsx`, `services/api.ts` (Bearer token dalam SecureStore) |
+| Dashboard | ✅ | `apps/android/app/(app)/(tabs)/index.tsx` (Home) |
+| Search Manager | ✅ | `app/(app)/scans/new.tsx`, `scans/[id]/edit.tsx`, `features/searches/SearchForm.tsx` (borang 11.4; logik dikongsi dengan web) |
+| My Scans | ✅ | `app/(app)/(tabs)/scans.tsx`, `scans/[id]/index.tsx` (Start / Pause / Resume, sejarah run, padanan, padam) |
+| Listing Discovery | ✅ | `app/(app)/(tabs)/discover.tsx` (penapis carian, susunan newest / deal score, infinite scroll), `listings/[id].tsx` |
+| Watchlist | ✅ | `app/(app)/watchlist.tsx`, `features/listings/WatchButton.tsx` |
+| Push notification | ✅ | Backend: `backend/modules/notifications/{push,delivery}.py`, `push_loop` dalam scheduler, `POST/GET/DELETE /devices`, migration `0003`. Android: `services/push.ts`, `hooks/usePush.ts` |
+| Deep linking | ✅ | Scheme `mpscanner://` (`app.config.ts`), `services/deepLinks.ts`, navigasi apabila notifikasi diketik |
+
+Navigasi Android (11.2): Home, Discover, My Scans, Alerts (Notification Center, dengan lencana belum dibaca),
+Settings.
+
+**Hasil yang disahkan:** pengguna boleh log masuk, mengurus carian (cipta, edit, mula, jeda, sambung, padam),
+melihat padanan dan watchlist, membaca alert (tanda dibaca), dan menerima push. Aliran push diuji hujung ke
+hujung dengan proses sebenar (API, scheduler, worker) dan pelayan FCM tiruan tempatan: scan baharu →
+notifikasi → mesej FCM HTTP v1 dengan token OAuth, deep link dan channel `alerts` → status `sent`.
+
+Ujian:
+
+- Backend: 86 ujian pytest (baharu: `tests/unit/test_push_sender.py`, `tests/integration/test_push.py` —
+  pendaftaran peranti, tanda dibaca, penghantaran, retry/had, token tidak sah dipadam, notifikasi lama
+  dilangkau, pass serentak tidak menghantar dua kali, push loop scheduler).
+- Android (jest-expo): 36 ujian dalam `apps/android/tests/` — deep link, header Bearer dan 401, log masuk,
+  pendaftaran / nyahdaftar push, komponen.
+- `expo export --platform android` menghasilkan bundle Hermes tanpa ralat.
+- Semakan visual dan aliran interaktif (Playwright, viewport Pixel 7) terhadap pratonton web aplikasi dan
+  backend sebenar: log masuk, cipta / edit / mula / jeda scan, ketik alert, watch, tanda semua dibaca,
+  log keluar.
+- Web: Vitest dan Playwright e2e masih lulus selepas logik dikongsi dipindah ke `packages/api-client`.
+
+### Isu yang belum selesai / untuk fasa seterusnya (Phase 3)
+
+1. **Belum diuji pada telefon Android sebenar / FCM sebenar.** Persekitaran ini tiada Android SDK, emulator
+   atau projek Firebase. Untuk menguji: cipta projek Firebase, tambah aplikasi Android `com.mpscanner.app`,
+   letak `google-services.json` dalam `apps/android/`, letak akaun servis dalam `secrets/`, kemudian bina
+   dengan `npx expo run:android` atau EAS Build (lihat README).
+2. **Push memerlukan development build**, bukan Expo Go (token FCM asli).
+3. **Ikon dan splash aplikasi** menggunakan lalai Expo; aset jenama belum disediakan.
+4. **Web belum menggunakan endpoint tanda dibaca** — kiraan "Unread" di Overview web masih tidak berkurang
+   apabila dibaca di web (berkurang apabila dibaca di Android).
+5. **Notifikasi `pending` lama** — apabila push mula diaktifkan, notifikasi `pending` yang berumur kurang
+   daripada `MPS_PUSH_MAX_AGE_SECONDS` (1 jam) akan dihantar; yang lebih lama ditanda `skipped`.
+
+## Phase 4 — Automated Marketplace Connectors
+
+Urutan blueprint: Facebook Marketplace, Carousell, Mudah.my, Shopee, Lazada. Pemilik memilih:
+bina tanpa pengesahan laman sebenar (container tiada akses), Facebook menggunakan sesi akaun
+pemilik sendiri, kesemua lima dibina sekaligus.
+
+| Keperluan blueprint | Facebook | Carousell | Mudah | Shopee | Lazada |
+|---------------------|----------|-----------|-------|--------|--------|
+| Search flow | Playwright, scroll + GraphQL | `/search/{q}` | `/{region}/for-sale` | API `search_items` | `/catalog/?ajax=true` |
+| Listing parser | JSON terbenam + `/api/graphql/` | `initialState` / JSON / pautan | `__NEXT_DATA__` / JSON / JSON-LD / pautan | JSON | JSON `mods.listItems` |
+| Normalized output | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Pagination | scroll (`max_scrolls`) | — (1 halaman) | `o={page}` | `newest` offset | `page` |
+| Penapis lokasi | slug bandar + radius | — | region | `locations` | — |
+| Penapis harga | `minPrice` / `maxPrice` | `price_start` / `price_end` | boleh dikonfigurasi (lalai tiada) | `price_min` / `price_max` | `price=min-max` |
+| Error handling | `SessionRequired`, `Blocked` (checkpoint) | status + challenge | status + challenge | kod `error` → `Blocked` | halaman punish → `Blocked` |
+| Retry policy | 2 cubaan | 3 + retry segera | 3 + retry segera | 2 + retry segera | 2 + retry segera |
+| Integration tests | browser sebenar vs pelayan tiruan; worker browser hujung-ke-hujung | respx | respx; scan hujung-ke-hujung; sekatan | respx | respx |
+| Health check | carian sebenar; tanpa sesi → `session_required` | carian sebenar | carian sebenar | carian sebenar | carian sebenar |
+
+Infrastruktur: `connectors/base/{http,http_connector,extract,browser}.py`, `connectors/sessions.py`,
+ralat `Blocked` / `SessionRequired`, `requires_session`, worker menanda connector `down`,
+API sesi dan config (`/connectors/{id}/session`, `PATCH /connectors/{id}` `config`), panel
+Session dan editor config di halaman Connectors web, `worker-browser` dalam Docker Compose.
+
+**Hasil:** connector boleh digunakan oleh scheduler dan worker melalui interface standard —
+disahkan dengan scan hujung-ke-hujung (Mudah melalui queue `http`; Facebook melalui queue
+`browser` dengan Chromium sebenar dan pelayan marketplace tiruan tempatan).
+
+Ujian: backend 144 pytest (baharu: `tests/unit/test_connector_base.py`,
+`connectors/*/tests/`, `tests/integration/test_connectors_phase4.py`); web Vitest
+`tests/unit/ConnectorCard.test.tsx`.
+
+### Isu yang belum selesai (Phase 4)
+
+1. **Belum disahkan terhadap laman sebenar.** Parser dan URL berdasarkan pengetahuan umum dan
+   fixture sintetik. Langkah pengesahan: aktifkan connector, jalankan Health check dan Test di
+   halaman Connectors; jika `degraded`, laraskan config atau kongsi HTML / JSON sebenar (tanpa
+   data peribadi) untuk pembetulan parser.
+2. **Shopee dan Lazada** lazimnya menyekat permintaan automatik tanpa pengesahan pelayar; dijangka
+   kerap `blocked`. Tiada pintasan akan dibina.
+3. **Imej Docker `worker-browser` belum dibina** dalam persekitaran ini (tiada daemon Docker);
+   `docker compose config` sah.
+4. **Facebook**: sesi perlu diperbaharui secara manual apabila tamat; risiko sekatan akaun.
+5. **Mudah**: nama parameter harga belum diketahui, jadi tidak dihantar (matcher tetap menapis).
+
+## Phase 5 — Intelligence
+
+Pilihan pemilik: cadangan keyword melalui Claude API (tersembunyi tanpa kunci; pengguna memilih
+cadangan), Telegram dengan bot token dalam `.env` + chat ID dalam Settings (butang "Send test",
+tiada webhook), semua UI pada web dan Android, Smart Deal Score membanding harga dengan median
+pasaran carian yang sama (fallback kepada kaedah asal; pemberat 8.2 dan jumlah 100 tidak berubah).
+
+| Ciri blueprint | Backend | Web | Android |
+|----------------|---------|-----|---------|
+| Price history chart | `price_history` sedia ada | Carta SVG + tooltip + papan kekunci + jadual | Carta View + sentuh + aksesibiliti + jadual |
+| Price drop alerts | Watchlist `price_drop` (selain amaran carian sedia ada) | Inbox / push / Telegram sedia ada | Sama |
+| Smart Deal Score | `market.py`, `score_details` | Asas skor pada detail listing dan banding | Sama |
+| Advanced keyword matching | `"frasa"`, `prefix*`, `~kabur` | Petunjuk sintaks dalam borang | Sama |
+| Search templates | `/templates`, `/searches/{id}/template` | Simpan dari carian, guna dalam New Scan, padam dalam Settings | Sama |
+| Telegram integration | `telegram.py`, `telegram_loop`, `/settings/telegram` | Settings: chat ID, aktif, Send test | Sama |
+| Optional AI keyword expansion | `modules/ai/keywords.py`, `/searches/keyword-suggestions` | Butang "Suggest keywords" + cip pilihan | Sama |
+| Listing comparison | `/listings/compare` (2–4) | Pilih pada kad → bar → `/compare` | Pilih pada kad → bar → skrin Compare |
+
+Pengesahan: backend 185 pytest (baharu `tests/unit/test_intelligence.py`,
+`tests/integration/test_intelligence.py`); api-client Vitest `insights.test.ts`; web Vitest
+`tests/unit/Phase5.test.tsx` dan Playwright e2e "Phase 5" (carta, banding, templat) — 5/5 lulus;
+Android jest `tests/phase5.test.tsx` (39 lulus). Skor pasaran disahkan pada data dev sebenar
+(scan mock: `price_basis = market`, 50 sampel). Telegram disahkan hujung-ke-hujung terhadap pelayan
+Bot API tiruan tempatan (mesej ujian + 50 amaran dihantar oleh scheduler).
+
+### Isu yang belum selesai (Phase 5)
+
+1. **Telegram dan Claude API belum diuji terhadap perkhidmatan sebenar** — rangkaian persekitaran ini
+   tidak membenarkan `api.telegram.org` / `api.anthropic.com`. Langkah: tetapkan
+   `MPS_TELEGRAM_BOT_TOKEN`, simpan chat ID, tekan "Send test"; tetapkan `MPS_ANTHROPIC_API_KEY` dan
+   cuba "Suggest keywords".
+2. **Claude Opus 5.6** (model lalai) memerlukan organisasi Anthropic dengan pengekalan data 30 hari;
+   di bawah zero data retention, tetapkan `MPS_ANTHROPIC_MODEL=claude-opus-5-5`.
+3. **Had kadar Telegram**: Telegram menghadkan kira-kira 1 mesej/saat bagi setiap chat. Banyak
+   listing baharu serentak dihantar sebagai mesej berasingan; 429 dicuba semula, tetapi tiada
+   ringkasan berkelompok (di luar blueprint).
+4. **Median pasaran** termasuk listing yang sedang dinilai dan dikira sekali bagi setiap job scan.
+5. **Android**: pratonton web Expo mengikut pautan kad apabila butang Compare/Watch ditekan
+   (tingkah laku react-native-web); pada peranti Android butang dalam kad berfungsi berasingan.
+   Pilihan perbandingan Android disimpan dalam memori sahaja.

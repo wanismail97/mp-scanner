@@ -54,6 +54,14 @@ class User(Base):
     id: Mapped[uuid.UUID] = _uuid_pk()
     email: Mapped[str] = mapped_column(String(320), unique=True)
     display_name: Mapped[str | None] = mapped_column(String(200))
+    password_hash: Mapped[str | None] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Telegram delivery (Phase 5): chat that receives this user's notifications.
+    telegram_chat_id: Mapped[str | None] = mapped_column(String(64))
+    telegram_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
 
@@ -345,6 +353,8 @@ class ListingMatch(Base):
     last_price: Mapped[Decimal | None] = mapped_column(Money)
     last_content_hash: Mapped[str | None] = mapped_column(String(64))
     score_breakdown: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
+    # How the score was computed, e.g. the market median used for the price component.
+    score_details: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
     first_matched_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -355,7 +365,19 @@ class ListingMatch(Base):
 
 class Notification(Base):
     __tablename__ = "notifications"
-    __table_args__ = (Index("ix_notifications_user_created", "user_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_notifications_user_created", "user_id", "created_at"),
+        Index(
+            "ix_notifications_pending",
+            "created_at",
+            postgresql_where=text("status = 'pending'"),
+        ),
+        Index(
+            "ix_notifications_telegram_pending",
+            "created_at",
+            postgresql_where=text("telegram_status = 'pending'"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
@@ -374,6 +396,10 @@ class Notification(Base):
     body: Mapped[str | None] = mapped_column(Text)
     payload: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
     status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")
+    delivery_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Telegram delivery state, independent of push (`status`). NULL = Telegram not configured.
+    telegram_status: Mapped[str | None] = mapped_column(String(20))
+    telegram_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = _created_at()
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -390,6 +416,22 @@ class Watchlist(Base):
     listing_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"))
     note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _created_at()
+
+
+class SearchTemplate(Base):
+    """Reusable search settings (Phase 5). `criteria` holds SearchCreate fields minus `name`."""
+
+    __tablename__ = "search_templates"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(200))
+    criteria: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
 
 
 class ConnectorSession(Base):

@@ -1,0 +1,33 @@
+{
+ "_note": "SYNTHETIC fixture: expected structure, not captured from the live site.",
+ "error": null,
+ "total_count": 2,
+ "nomore": false,
+ "items": [
+  {
+   "item_basic": {
+    "itemid": 23456789012,
+    "shopid": 123456,
+    "name": "iPhone 15 Pro 256GB (Ori MY)",
+    "price": 489900000,
+    "currency": "MYR",
+    "image": "my-11134207-abc",
+    "shop_location": "Kuala Lumpur",
+    "ctime": 1798300000,
+    "shop_name": "AppleZone"
+   }
+  },
+  {
+   "item_basic": {
+    "itemid": 23456789013,
+    "shopid": 654321,
+    "name": "iPhone 15 Pro Tempered Glass",
+    "price": 990000,
+    "currency": "MYR",
+    "image": "my-11134207-def",
+    "shop_location": "Selangor",
+    "ctime": 1798300100
+   }
+  }
+ ]
+}
