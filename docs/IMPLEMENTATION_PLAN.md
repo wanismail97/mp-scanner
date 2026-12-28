@@ -151,6 +151,10 @@ Ujian:
    apabila dibaca di web (berkurang apabila dibaca di Android).
 5. **Notifikasi `pending` lama** — apabila push mula diaktifkan, notifikasi `pending` yang berumur kurang
    daripada `MPS_PUSH_MAX_AGE_SECONDS` (1 jam) akan dihantar; yang lebih lama ditanda `skipped`.
+6. **APK ujian (EAS Build):** profil `preview` dalam `apps/android/eas.json` membina APK. Atas
+   permintaan pemilik, profil ini membenarkan pelayan `http://` (`ANDROID_ALLOW_HTTP=true` →
+   `usesCleartextTraffic`) sebagai pengecualian khusus untuk ujian; build lain menyekatnya.
+   Langkah dalam README. Belum dibina dari persekitaran pembangunan (tiada akses ke perkhidmatan Expo).
 
 ## Phase 4 — Automated Marketplace Connectors
 
