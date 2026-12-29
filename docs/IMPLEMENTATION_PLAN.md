@@ -141,8 +141,11 @@ Ujian:
 
 ### Isu yang belum selesai / untuk fasa seterusnya (Phase 3)
 
-1. **Belum diuji pada telefon Android sebenar / FCM sebenar.** Persekitaran ini tiada Android SDK, emulator
-   atau projek Firebase. Untuk menguji: cipta projek Firebase, tambah aplikasi Android `com.mpscanner.app`,
+1. **FCM sebenar belum diuji.** Aplikasi telah dipasang pada telefon Android sebenar (APK EAS
+   `preview`): log masuk berjaya dan skrin Home memuatkan data dari pelayan VPS. Pembetulan yang
+   diperlukan: middleware `onResponse` tidak lagi memulangkan `response` (polyfill `Response` React
+   Native gagal semakan `instanceof` openapi-fetch, jadi log masuk yang berjaya dipaparkan sebagai
+   "Cannot reach") — PR #5. Push belum diuji kerana tiada projek Firebase. Untuk menguji push: cipta projek Firebase, tambah aplikasi Android `com.mpscanner.app`,
    letak `google-services.json` dalam `apps/android/`, letak akaun servis dalam `secrets/`, kemudian bina
    dengan `npx expo run:android` atau EAS Build (lihat README).
 2. **Push memerlukan development build**, bukan Expo Go (token FCM asli).
@@ -154,7 +157,10 @@ Ujian:
 6. **APK ujian (EAS Build):** profil `preview` dalam `apps/android/eas.json` membina APK. Atas
    permintaan pemilik, profil ini membenarkan pelayan `http://` (`ANDROID_ALLOW_HTTP=true` →
    `usesCleartextTraffic`) sebagai pengecualian khusus untuk ujian; build lain menyekatnya.
-   Langkah dalam README. Belum dibina dari persekitaran pembangunan (tiada akses ke perkhidmatan Expo).
+   Langkah dalam README. APK telah dibina dan dipasang pada telefon. Build pertama gagal kerana
+   `react-native-worklets` 0.15 (peer `expo-router`) tidak serasi dengan `expo-modules-core` 58;
+   worklets, reanimated dan gesture-handler kini disemat pada versi Expo SDK 58 (PR #4). ID projek EAS
+   disimpan dalam `eas.json`.
 
 ## Phase 4 — Automated Marketplace Connectors
 

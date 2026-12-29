@@ -165,9 +165,9 @@ Keperluan: akaun Expo percuma (https://expo.dev/signup), komputer dengan Node.js
    npx eas-cli@latest login
    npx eas-cli@latest init
    ```
-   Kerana konfigurasi aplikasi ialah `app.config.ts`, `eas init` tidak dapat menulis ID projek sendiri;
-   ia memaparkan `projectId` (format UUID). Salin ID itu ke `apps/android/eas.json` →
-   `build.preview.env.EAS_PROJECT_ID`. ID ini bukan rahsia.
+   `apps/android/eas.json` sudah mengandungi ID projek EAS pemilik (`EAS_PROJECT_ID`). Jika anda
+   membina dengan akaun Expo lain, `eas init` akan memaparkan `projectId` baharu (ia tidak dapat
+   menulis ke `app.config.ts`); gantikan nilai `build.preview.env.EAS_PROJECT_ID` dengannya.
 3. Bina APK:
    ```bash
    npx eas-cli@latest build --platform android --profile preview
