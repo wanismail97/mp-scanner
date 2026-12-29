@@ -27,7 +27,6 @@ export function clientFor(server: string, token: string | null, onUnauthorized?:
     },
     onResponse({ response }) {
       if (response.status === 401 && token) onUnauthorized?.();
-      return response;
     },
   });
   return client;

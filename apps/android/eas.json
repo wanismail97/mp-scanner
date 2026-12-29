@@ -11,7 +11,7 @@
       },
       "env": {
         "ANDROID_ALLOW_HTTP": "true",
-        "EAS_PROJECT_ID": ""
+        "EAS_PROJECT_ID": "e5631387-4f25-48d2-99d3-476fd64c5142"
       }
     }
   }
