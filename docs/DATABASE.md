@@ -7,7 +7,7 @@ cd backend
 MPS_DATABASE_URL=postgresql+asyncpg://user:pass@host:5432/db uv run alembic upgrade head
 ```
 
-Migration: lihat jadual di bawah (`0001`–`0004`).
+Migration: lihat jadual di bawah (`0001`–`0005`).
 
 ## Migration
 
@@ -17,6 +17,7 @@ Migration: lihat jadual di bawah (`0001`–`0004`).
 | `0002` | Authentication pengguna (Phase 2) |
 | `0003` | Penghantaran push: `notifications.delivery_attempts`, index `ix_notifications_pending` (Phase 3) |
 | `0004` | Intelligence: jadual `search_templates`, `listing_matches.score_details`, `notifications.telegram_status` / `telegram_attempts` + index `ix_notifications_telegram_pending`, `users.telegram_chat_id` / `telegram_enabled` (Phase 5) |
+| `0005` | Beberapa kawasan carian: `search_profiles.locations_json` (JSONB senarai, lalai `[]`) menggantikan `location_json`; data lama dipindah sebagai senarai satu kawasan. `criteria` templat ditukar daripada `location` kepada `locations`. Downgrade mengekalkan kawasan pertama |
 
 ## Jadual (blueprint 7.1)
 
@@ -26,7 +27,7 @@ Migration: lihat jadual di bawah (`0001`–`0004`).
 | `devices` | `user_id`, `platform` (`android`), `push_token` (unik), `name`, `last_seen_at`, `created_at` | Peranti push FCM (Phase 3); baris dipadam apabila FCM melaporkan token tidak sah |
 | `marketplaces` | `id` (slug), `name`, `enabled`, `base_url` | Diisi daripada connector registry |
 | `connectors` | `id`, `marketplace_id`, `execution_strategy`, `capabilities` (JSONB), `concurrency`, `timeout_seconds`, `max_attempts`, `config` (JSONB), `health_status`, `health_details`, `last_health_check_at` | Metadata disegerak daripada kod; tetapan operasi dikekalkan |
-| `search_profiles` | `user_id`, `name`, `price_min`, `price_max`, `currency`, `location_json`, `condition_json`, `notification_json`, `status` | Medan 7.3 |
+| `search_profiles` | `user_id`, `name`, `price_min`, `price_max`, `currency`, `locations_json` (senarai kawasan; `[]` = seluruh Malaysia), `condition_json`, `notification_json`, `status` | Medan 7.3 |
 | `search_keywords` | `search_profile_id`, `keyword`, `kind` (`required` / `alternative` / `excluded`), `position` | Keyword wajib, alternatif, dikecualikan (8.1) |
 | `search_marketplaces` | `search_profile_id`, `marketplace_id` | Unik per pasangan |
 | `scan_schedules` | `search_profile_id`, `interval_seconds`, `duration_seconds` (NULL = sehingga dihentikan), `starts_at`, `ends_at`, `next_run_at`, `last_run_at`, `status` | Partial index `ix_scan_schedules_due` pada `next_run_at WHERE status='active'` |

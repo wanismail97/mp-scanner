@@ -1,6 +1,6 @@
 import { unwrap } from "@mp-scanner/api-client";
 import { titleCase } from "@mp-scanner/api-client/format";
-import { fromSearch } from "@mp-scanner/api-client/search-form";
+import { describeAreas, fromSearch } from "@mp-scanner/api-client/search-form";
 import type { SearchOut } from "@mp-scanner/shared-types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -48,14 +48,7 @@ function Criteria({ s }: { s: SearchOut }) {
         "Any"
       ),
     ],
-    [
-      "Location",
-      s.location?.state || s.location?.radius_km
-        ? [s.location.state, s.location.radius_km ? `${s.location.radius_km} km` : null]
-            .filter(Boolean)
-            .join(" · ")
-        : "Anywhere",
-    ],
+    ["Location", describeAreas(s.locations)],
     ["Condition", s.condition.map(titleCase).join(", ") || "Any"],
     ["Marketplaces", s.marketplaces.join(", ")],
     ["Notifications", s.notifications.map(titleCase).join(", ") || "Default"],

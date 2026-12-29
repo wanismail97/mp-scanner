@@ -6,6 +6,7 @@ import {
   formatRelative,
   titleCase,
 } from "@mp-scanner/api-client/format";
+import { describeAreas } from "@mp-scanner/api-client/search-form";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { Alert, ScrollView, View } from "react-native";
@@ -44,11 +45,7 @@ export default function ScanScreen() {
     s.price_min || s.price_max
       ? `${s.price_min ? formatMoney(s.price_min, s.currency) : "Any"} – ${s.price_max ? formatMoney(s.price_max, s.currency) : "Any"}`
       : "Any";
-  const location = s.location
-    ? [s.location.state, s.location.radius_km ? `${s.location.radius_km} km` : null]
-        .filter(Boolean)
-        .join(" · ")
-    : "";
+  const location = describeAreas(s.locations);
 
   function confirmDelete() {
     Alert.alert(
@@ -126,11 +123,9 @@ export default function ScanScreen() {
               {s.condition.length ? s.condition.map(titleCase).join(", ") : "Any"}
             </Text>
           </Row>
-          {location ? (
-            <Row label="Location">
-              <Text>{location}</Text>
-            </Row>
-          ) : null}
+          <Row label="Location">
+            <Text style={{ textAlign: "right", flexShrink: 1 }}>{location}</Text>
+          </Row>
         </Card>
 
         <SectionHeader title="Recent runs" />

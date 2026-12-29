@@ -126,7 +126,8 @@ class SearchProfile(Base):
     price_min: Mapped[Decimal | None] = mapped_column(Money)
     price_max: Mapped[Decimal | None] = mapped_column(Money)
     currency: Mapped[str] = mapped_column(String(3), default="MYR", server_default="MYR")
-    location_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Search areas (any of them); empty = anywhere.
+    locations_json: Mapped[list[Any]] = mapped_column(default=list, server_default="[]")
     condition_json: Mapped[list[Any]] = mapped_column(default=list, server_default="[]")
     notification_json: Mapped[list[Any]] = mapped_column(default=list, server_default="[]")
     status: Mapped[str] = mapped_column(String(20), default="draft", server_default="draft")

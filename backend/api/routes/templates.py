@@ -88,7 +88,7 @@ async def template_from_search(
         price_min=search.price_min,
         price_max=search.price_max,
         currency=search.currency,
-        location=search.location,
+        locations=search.locations,
         condition=search.condition,
         marketplaces=search.marketplaces,
         interval_seconds=search.schedule.interval_seconds,

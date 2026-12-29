@@ -49,7 +49,7 @@ class SearchInput:
     price_min: Decimal | None = None
     price_max: Decimal | None = None
     currency: str | None = None
-    location: dict[str, Any] | None = None
+    locations: list[dict[str, Any]] | None = None
     condition: list[str] | None = None
     marketplaces: list[str] | None = None
     interval_seconds: int | None = None
@@ -112,7 +112,7 @@ async def create_search(
         price_min=data.price_min,
         price_max=data.price_max,
         currency=(data.currency or "MYR").upper(),
-        location_json=data.location,
+        locations_json=list(data.locations or []),
         condition_json=list(data.condition or []),
         notification_json=list(data.notifications or []),
         status=SearchStatus.DRAFT.value,
@@ -166,8 +166,8 @@ async def update_search(
         profile.price_max = data.price_max
     if "currency" in fs and data.currency:
         profile.currency = data.currency.upper()
-    if "location" in fs:
-        profile.location_json = data.location
+    if "locations" in fs:
+        profile.locations_json = list(data.locations or [])
     if "condition" in fs:
         profile.condition_json = list(data.condition or [])
     if "notifications" in fs:

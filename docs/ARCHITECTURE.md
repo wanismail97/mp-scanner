@@ -216,6 +216,22 @@ worker → notifications (pending) → scheduler push_loop (setiap MPS_PUSH_INTE
   `health_details.reason`, dan notifikasi `connector_error` dicipta seperti kegagalan lain.
 - Tiada pintasan anti-bot (CAPTCHA, stealth, proxy). Lihat `docs/CONNECTORS.md`.
 
+## Lokasi carian
+
+Carian menyimpan senarai kawasan (`search_profiles.locations_json`); `[]` = seluruh Malaysia.
+Rule `location` (`modules/matching/engine.py`) meluluskan listing yang berada dalam **mana-mana**
+kawasan dan mengambil skor kawasan terbaik:
+
+- Koordinat listing dan kawasan ada → jarak haversine ≤ `radius_km`.
+- Jika tidak → padanan teks lokasi listing dengan bandar / negeri kawasan, serta nama lain dan
+  bandar utama negeri itu (`modules/matching/places.py`, contoh Pahang → Kuantan, Temerloh,
+  Bentong; Pulau Pinang → Penang, George Town). Ini perlu kerana marketplace seperti Facebook
+  sering memaparkan nama bandar sahaja. Nama yang wujud di lebih daripada satu negeri (contoh
+  Pekan, Ampang) tidak dimasukkan.
+- Lokasi listing tidak diketahui → lulus dengan sepertiga pemberat.
+
+Connector dengan penapis lokasi mencari setiap kawasan berasingan (`docs/CONNECTORS.md`).
+
 ## Intelligence (Phase 5)
 
 | Ciri | Lokasi |

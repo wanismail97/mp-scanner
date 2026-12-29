@@ -62,9 +62,18 @@ class FacebookConfig(BaseModel):
     base_url: str = "https://www.facebook.com"
     # `{location}` = slug or numeric id; `{query}` is URL-encoded.
     search_path: str = "/marketplace/{location}/search/"
+    # Used for an area whose state has no slug in `locations` (e.g. a city-only area).
     default_location: str = "kualalumpur"
     locations: dict[str, str] = Field(default_factory=lambda: dict(DEFAULT_LOCATIONS))
     default_radius_km: int = Field(default=40, ge=1, le=500)
+    # A search without areas ("anywhere") has no nationwide form on Facebook, so it searches
+    # around each of these places with `anywhere_radius_km`. The defaults cover Peninsular
+    # Malaysia (Kuala Lumpur), Sarawak (Kuching) and Sabah (Kota Kinabalu). Empty = only
+    # `default_location` with `default_radius_km`.
+    anywhere_locations: list[str] = Field(
+        default_factory=lambda: ["kualalumpur", "kuching", "kotakinabalu"], max_length=10
+    )
+    anywhere_radius_km: int = Field(default=500, ge=1, le=500)
     sort: str = "creation_time_descend"
     # How many times to scroll for more results (each loads another batch).
     max_scrolls: int = Field(default=3, ge=0, le=20)

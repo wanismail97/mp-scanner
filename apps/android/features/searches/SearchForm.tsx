@@ -198,24 +198,39 @@ export function SearchForm({
         </Section>
 
         <Section title="Location">
-          <Field label="State" error={errors.state}>
-            <ChipRow scroll>
-              <Chip label="Anywhere" selected={v.state === ""} onPress={() => set("state", "")} />
+          <Field
+            label={v.states.length ? `States (${v.states.length})` : "States"}
+            hint={
+              v.states.length
+                ? "A listing matches when it is in any selected state."
+                : "Anywhere searches all of Malaysia, including Sabah and Sarawak."
+            }
+            error={errors.states}
+          >
+            <ChipRow>
+              <Chip label="Anywhere" selected={v.states.length === 0} onPress={() => set("states", [])} />
               {MALAYSIA_STATES.map((s) => (
-                <Chip key={s} label={s} selected={v.state === s} onPress={() => set("state", s)} />
+                <Chip
+                  key={s}
+                  label={s}
+                  selected={v.states.includes(s)}
+                  onPress={() => set("states", toggle(v.states, s))}
+                />
               ))}
             </ChipRow>
           </Field>
-          <Field label="Radius (km)" error={errors.radiusKm}>
-            <Input
-              accessibilityLabel="Radius in kilometres"
-              keyboardType="number-pad"
-              value={v.radiusKm}
-              invalid={!!errors.radiusKm}
-              placeholder="50"
-              onChangeText={(t) => set("radiusKm", t)}
-            />
-          </Field>
+          {v.states.length > 0 ? (
+            <Field label="Radius (km)" hint="Around each selected state." error={errors.radiusKm}>
+              <Input
+                accessibilityLabel="Radius in kilometres"
+                keyboardType="number-pad"
+                value={v.radiusKm}
+                invalid={!!errors.radiusKm}
+                placeholder="40"
+                onChangeText={(t) => set("radiusKm", t)}
+              />
+            </Field>
+          ) : null}
         </Section>
 
         <Section title="Schedule">

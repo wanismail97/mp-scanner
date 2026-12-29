@@ -21,7 +21,7 @@ def generate_items(term: str, count: int, criteria: SearchCriteria) -> list[Mock
     state = criteria.location.state if criteria.location else None
     items: list[MockItem] = []
     for i in range(count):
-        item_id = _stable_id(term.lower(), str(i))
+        item_id = _stable_id(term.lower(), str(i), *([state.lower()] if state else []))
         price = (low + span * Decimal(i + 1) / Decimal(count + 1)).quantize(Decimal("1"))
         items.append(
             MockItem(
@@ -49,10 +49,10 @@ def _matches_term(item: MockItem, terms: list[str]) -> bool:
 async def run_search(criteria: SearchCriteria, config: MockConfig) -> dict[str, Any]:
     terms = criteria.query_terms()
     if config.items is not None:
-        results = [i for i in config.items if _matches_term(i, terms)]
+        results = [i for i in config.items if _matches_term(i, terms)][: criteria.max_results]
     else:
-        results = [
-            it for t in terms for it in generate_items(t, config.items_per_keyword, criteria)
-        ]
-    results = results[: criteria.max_results]
+        results = []
+        for area in criteria.areas():
+            batch = [it for t in terms for it in generate_items(t, config.items_per_keyword, area)]
+            results.extend(batch[: criteria.max_results])
     return {"status": "ok", "results": [r.model_dump(mode="json") for r in results]}

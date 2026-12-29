@@ -57,9 +57,20 @@ class SearchCriteria(BaseModel):
     price_min: Decimal | None = None
     price_max: Decimal | None = None
     currency: str = "MYR"
+    # The single area a marketplace request covers. Connectors read this one.
     location: SearchLocation | None = None
+    # Every area of the search (a listing may be in any of them); empty = anywhere.
+    locations: list[SearchLocation] = Field(default_factory=list)
     condition: list[str] = Field(default_factory=list)
+    # Per search area: a search with several areas may return up to this many for each.
     max_results: int = Field(default=100, ge=1, le=1000)
+
+    def areas(self) -> list["SearchCriteria"]:
+        """One criteria per search area, with `location` set to that area. A search without
+        `locations` gives itself back (its `location`, if any, is the only area)."""
+        if not self.locations:
+            return [self]
+        return [self.model_copy(update={"location": loc}) for loc in self.locations]
 
     def query_terms(self) -> list[str]:
         """Terms a connector should send to the marketplace search."""

@@ -29,6 +29,8 @@ def to_out(p: SearchProfile) -> SearchOut:
     def kws(kind: KeywordKind) -> list[str]:
         return [k.keyword for k in p.keywords if k.kind == kind]
 
+    locations = [LocationIn.model_validate(loc) for loc in p.locations_json or []]
+
     return SearchOut(
         id=p.id,
         name=p.name,
@@ -38,7 +40,8 @@ def to_out(p: SearchProfile) -> SearchOut:
         price_min=p.price_min,
         price_max=p.price_max,
         currency=p.currency,
-        location=LocationIn.model_validate(p.location_json) if p.location_json else None,
+        locations=locations,
+        location=locations[0] if locations else None,
         condition=list(p.condition_json or []),
         marketplaces=[m.marketplace_id for m in p.marketplaces],
         notifications=list(p.notification_json or []),
@@ -58,13 +61,20 @@ def to_out(p: SearchProfile) -> SearchOut:
 
 
 def _input(body: SearchCreate | SearchUpdate) -> SearchInput:
-    data = body.model_dump(mode="python", exclude={"location"})
-    location = body.location.model_dump(mode="json", exclude_none=True) if body.location else None
+    data = body.model_dump(mode="python", exclude={"location", "locations"})
+    fields = set(body.model_fields_set) - {"location"}
+    areas = body.locations if isinstance(body, SearchCreate) else body.locations_update()
+    locations = None
+    if areas is not None:
+        locations = [loc.model_dump(mode="json", exclude_none=True) for loc in areas]
+        fields.add("locations")
+    else:
+        fields.discard("locations")
     notifications = (
         [n.value for n in body.notifications] if body.notifications is not None else None
     )
     data["notifications"] = notifications
-    return SearchInput(**data, location=location, fields_set=frozenset(body.model_fields_set))
+    return SearchInput(**data, locations=locations, fields_set=frozenset(fields))
 
 
 async def _reload(session: SessionDep, user: CurrentUser, search_id: uuid.UUID) -> SearchOut:

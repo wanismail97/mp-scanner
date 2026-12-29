@@ -96,31 +96,41 @@ class HttpConnector(BaseConnector):
         await self.initialize()
         seen: set[str] = set()
         results: list[dict[str, Any]] = []
-        for term in criteria.query_terms():
-            for page_no in range(1, max_pages + 1):
-                page = await self.fetch_page(term, criteria, page_no)
-                added = 0
-                for raw in page.items:
-                    key = self.item_key(raw)
-                    if key and key in seen:
-                        continue
-                    if key:
-                        seen.add(key)
-                    results.append(raw)
-                    added += 1
-                # Stop when a page brings nothing new (also guards against an ignored page param).
-                if not page.has_more or added == 0 or len(results) >= criteria.max_results:
+        # A marketplace without a location filter returns the same results for every area.
+        by_area = self.metadata.capabilities.supports_location_filter
+        areas = criteria.areas() if by_area else [criteria]
+        for area in areas:
+            found = 0
+            for term in area.query_terms():
+                for page_no in range(1, max_pages + 1):
+                    page = await self.fetch_page(term, area, page_no)
+                    added = 0
+                    for raw in page.items:
+                        key = self.item_key(raw)
+                        if key and key in seen:
+                            continue
+                        if found + added >= criteria.max_results:
+                            break
+                        if key:
+                            seen.add(key)
+                        results.append(raw)
+                        added += 1
+                    found += added
+                    # Stop when a page brings nothing new (also guards against an ignored page
+                    # param).
+                    if not page.has_more or added == 0 or found >= criteria.max_results:
+                        break
+                if found >= criteria.max_results:
                     break
-            if len(results) >= criteria.max_results:
-                break
         log.info(
             "connector_search_done",
             connector_id=self.metadata.id,
             terms=len(criteria.query_terms()),
+            areas=len(areas),
             items=len(results),
             requests=self.client.requests_made,
         )
-        return results[: criteria.max_results]
+        return results
 
     async def health_check(self) -> dict[str, Any]:
         """One real search request; ready only if listings were parsed and normalized."""

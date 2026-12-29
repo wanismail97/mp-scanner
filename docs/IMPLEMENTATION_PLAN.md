@@ -251,3 +251,23 @@ Bot API tiruan tempatan (mesej ujian + 50 amaran dihantar oleh scheduler).
 5. **Android**: pratonton web Expo mengikut pautan kad apabila butang Compare/Watch ditekan
    (tingkah laku react-native-web); pada peranti Android butang dalam kad berfungsi berasingan.
    Pilihan perbandingan Android disimpan dalam memori sahaja.
+
+## Selepas Phase 5: beberapa kawasan carian dan Anywhere seluruh negara
+
+Permintaan pemilik (29 Dis 2026): carian "Anywhere" hanya memberi hasil Kuala Lumpur, carian
+Pahang tidak memberi hasil, dan carian perlu boleh memilih beberapa lokasi.
+
+| Perubahan | Backend | Web / Android |
+|-----------|---------|---------------|
+| Beberapa kawasan | `locations` dalam API (maksimum 20; `location` lama masih diterima), migration `0005` | Pilih beberapa negeri (cip) + satu radius dikongsi; "Anywhere" = tiada negeri |
+| Padanan lokasi | Lulus jika dalam mana-mana kawasan; nama bandar utama setiap negeri (`places.py`) | Detail carian: "Pahang, Pulau Pinang · 60 km" / "Anywhere in Malaysia" |
+| Facebook Anywhere | `anywhere_locations` (KL, Kuching, Kota Kinabalu) pada radius 500 km | — |
+| Carian setiap kawasan | Connector dengan penapis lokasi mencari setiap kawasan; `max_results` bagi setiap kawasan | — |
+
+Pengesahan: backend 202 pytest (baharu `tests/unit/test_locations.py`,
+`tests/integration/test_locations.py`, ujian Facebook pelbagai kawasan dengan pelayar sebenar);
+migration 0005 diuji naik/turun pada data lama; api-client Vitest; scan dev dua negeri memberi
+listing daripada kedua-dua negeri.
+
+Belum disahkan: punca sebenar carian Pahang tanpa hasil di VPS (slug `kuantan` atau teks lokasi
+listing). Lajur `listings.location_json` di VPS menunjukkan teks lokasi yang diterima.

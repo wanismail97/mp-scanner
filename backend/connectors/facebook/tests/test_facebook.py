@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 
@@ -22,7 +22,7 @@ from connectors.base.models import SearchCriteria, SearchLocation
 from connectors.facebook.config import FacebookConfig
 from connectors.facebook.connector import FacebookConnector
 from connectors.facebook.parser import embedded_payloads, listing_nodes
-from connectors.facebook.search import check_access, search_url
+from connectors.facebook.search import check_access, search_targets, search_url
 from core.config import get_settings
 
 FIX = Path(__file__).parent / "fixtures"
@@ -63,8 +63,41 @@ def test_search_url_uses_location_radius_and_price() -> None:
     assert url.startswith("https://www.facebook.com/marketplace/alorsetar/search/?query=iphone+15")
     assert "minPrice=100" in url and "maxPrice=5000" in url and "radius=20" in url
     assert "sortBy=creation_time_descend" in url
-    default = search_url(cfg, "x", SearchCriteria(keywords=["x"]))
-    assert "/marketplace/kualalumpur/search/" in default and "radius=40" in default
+    city_only = search_url(
+        cfg, "x", SearchCriteria(keywords=["x"], location=SearchLocation(city="Somewhere"))
+    )
+    assert "/marketplace/kualalumpur/search/" in city_only and "radius=40" in city_only
+
+
+def test_anywhere_covers_malaysia_with_the_widest_radius() -> None:
+    cfg = FacebookConfig()
+    assert search_targets(cfg, SearchCriteria(keywords=["x"])) == [
+        ("kualalumpur", 500),
+        ("kuching", 500),
+        ("kotakinabalu", 500),
+    ]
+    url = search_url(cfg, "x", SearchCriteria(keywords=["x"]))
+    assert "/marketplace/kualalumpur/search/" in url and "radius=500" in url
+    narrow = FacebookConfig(anywhere_locations=[])
+    assert search_targets(narrow, SearchCriteria(keywords=["x"])) == [("kualalumpur", 40)]
+
+
+def test_each_search_area_gets_its_own_target() -> None:
+    cfg = FacebookConfig()
+    criteria = SearchCriteria(
+        keywords=["x"],
+        locations=[
+            SearchLocation(state="Pahang"),
+            SearchLocation(state="kedah", radius_km=20),
+            SearchLocation(state="Pahang"),  # same target as the first: searched once
+            SearchLocation(state="Sabah", radius_km=900),  # Facebook's widest radius is 500
+        ],
+    )
+    assert search_targets(cfg, criteria) == [
+        ("kuantan", 40),
+        ("alorsetar", 20),
+        ("kotakinabalu", 500),
+    ]
 
 
 def test_validate_session_requires_login_cookies() -> None:
@@ -115,6 +148,7 @@ CHROMIUM = _chromium()
 
 class _FakeMarketplace(BaseHTTPRequestHandler):
     graphql_calls = 0
+    pages: ClassVar[list[str]] = []
 
     def _send(
         self, status: int, body: str, ctype: str = "text/html", location: str | None = None
@@ -130,6 +164,7 @@ class _FakeMarketplace(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         if self.path.startswith("/marketplace/"):
+            type(self).pages.append(self.path)
             if "c_user=" not in (self.headers.get("Cookie") or ""):
                 self._send(302, "", location="/login/?next=marketplace")
                 return
@@ -161,6 +196,7 @@ def fake_marketplace(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     _FakeMarketplace.graphql_calls = 0
+    _FakeMarketplace.pages = []
     yield f"http://127.0.0.1:{server.server_address[1]}"
     server.shutdown()
     monkeypatch.delenv("MPS_BROWSER_EXECUTABLE_PATH")
@@ -187,6 +223,24 @@ async def test_browser_search_collects_embedded_and_scrolled_results(fake_market
     assert c.runtime is None  # browser closed after the search
     health = await c.health_check()
     assert health["status"] == "ready" and health["valid"] == 2
+
+
+@pytest.mark.skipif(CHROMIUM is None, reason="Playwright/Chromium not installed")
+async def test_browser_search_visits_every_area_and_dedups(fake_marketplace: str) -> None:
+    c = FacebookConnector(
+        {"base_url": fake_marketplace, **FAST}, session={"cookies": LOCAL_COOKIES}
+    )
+    raws = await c.search(
+        SearchCriteria(
+            keywords=["iphone 15 pro"],
+            locations=[SearchLocation(state="Kedah"), SearchLocation(state="Pahang")],
+        )
+    )
+    visited = [p.split("?")[0] for p in _FakeMarketplace.pages]
+    assert visited == ["/marketplace/alorsetar/search/", "/marketplace/kuantan/search/"]
+    # Both pages return the same listings; each is kept once.
+    assert [r["id"] for r in raws] == ["900000000000001", "900000000000003"]
+    assert c.runtime is None
 
 
 @pytest.mark.skipif(CHROMIUM is None, reason="Playwright/Chromium not installed")
