@@ -2,7 +2,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { formatMoney, formatRelative, titleCase } from "@mp-scanner/api-client/format";
 import { scoreBasis } from "@mp-scanner/api-client/insights";
 import { Link, Stack, useLocalSearchParams } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { Image, ScrollView, View } from "react-native";
 import { ErrorState } from "@/components/States";
 import { Button, Card, Loading, Num, Text } from "@/components/ui";
@@ -12,6 +11,7 @@ import { PriceHistory } from "@/features/listings/PriceChart";
 import { WatchButton } from "@/features/listings/WatchButton";
 import { useListing, useSearches } from "@/hooks/queries";
 import { useTheme } from "@/hooks/useTheme";
+import { openListingUrl } from "@/services/links";
 
 function Detail({ label, value }: { label: string; value: string }) {
   return (
@@ -81,7 +81,7 @@ export default function ListingScreen() {
               title={`Open on ${l.marketplace}`}
               variant="primary"
               icon={<Ionicons name="open-outline" size={16} color={c.accentContrast} />}
-              onPress={() => void WebBrowser.openBrowserAsync(l.url as string)}
+              onPress={() => void openListingUrl(l.url as string)}
             />
           ) : null}
 
