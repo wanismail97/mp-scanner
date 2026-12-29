@@ -1355,6 +1355,8 @@ export interface components {
             /** Keywords */
             keywords?: string[];
             location?: components["schemas"]["LocationIn"] | null;
+            /** Locations */
+            locations?: components["schemas"]["LocationIn"][];
             /** Marketplaces */
             marketplaces: string[];
             /** Name */
@@ -1395,6 +1397,8 @@ export interface components {
             /** Keywords */
             keywords?: string[];
             location?: components["schemas"]["LocationIn"] | null;
+            /** Locations */
+            locations?: components["schemas"]["LocationIn"][];
             /** Marketplaces */
             marketplaces: string[];
             /** Notifications */
@@ -1433,6 +1437,8 @@ export interface components {
             /** Keywords */
             keywords?: string[];
             location?: components["schemas"]["LocationIn"] | null;
+            /** Locations */
+            locations?: components["schemas"]["LocationIn"][];
             /** Marketplaces */
             marketplaces: string[];
             /** Notifications */
@@ -1465,6 +1471,8 @@ export interface components {
             /** Keywords */
             keywords: string[];
             location: components["schemas"]["LocationIn"] | null;
+            /** Locations */
+            locations: components["schemas"]["LocationIn"][];
             /** Marketplaces */
             marketplaces: string[];
             /** Name */
@@ -1501,6 +1509,8 @@ export interface components {
             /** Keywords */
             keywords?: string[] | null;
             location?: components["schemas"]["LocationIn"] | null;
+            /** Locations */
+            locations?: components["schemas"]["LocationIn"][] | null;
             /** Marketplaces */
             marketplaces?: string[] | null;
             /** Name */

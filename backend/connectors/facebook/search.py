@@ -27,11 +27,30 @@ def location_for(cfg: FacebookConfig, criteria: SearchCriteria) -> str:
     return cfg.default_location
 
 
-def search_url(cfg: FacebookConfig, term: str, criteria: SearchCriteria) -> str:
-    path = cfg.search_path.format(location=quote(location_for(cfg, criteria)), query=quote(term))
-    radius = cfg.default_radius_km
-    if criteria.location and criteria.location.radius_km:
-        radius = int(criteria.location.radius_km)
+def search_targets(cfg: FacebookConfig, criteria: SearchCriteria) -> list[tuple[str, int]]:
+    """(location slug, radius km) pairs to search: one per area, or the "anywhere" places."""
+    if criteria.location is None and not criteria.locations:
+        if cfg.anywhere_locations:
+            return [(slug, cfg.anywhere_radius_km) for slug in cfg.anywhere_locations]
+        return [(cfg.default_location, cfg.default_radius_km)]
+    targets: list[tuple[str, int]] = []
+    for area in criteria.areas():
+        loc = area.location
+        radius = int(loc.radius_km) if loc and loc.radius_km else cfg.default_radius_km
+        target = (location_for(cfg, area), min(radius, 500))
+        if target not in targets:
+            targets.append(target)
+    return targets
+
+
+def search_url(
+    cfg: FacebookConfig,
+    term: str,
+    criteria: SearchCriteria,
+    target: tuple[str, int] | None = None,
+) -> str:
+    location, radius = target or search_targets(cfg, criteria)[0]
+    path = cfg.search_path.format(location=quote(location), query=quote(term))
     params: dict[str, Any] = {"query": term, "sortBy": cfg.sort, "exact": "false", "radius": radius}
     if criteria.price_min is not None:
         params["minPrice"] = int(criteria.price_min)

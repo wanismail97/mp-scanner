@@ -11,8 +11,8 @@ def _keywords(profile: SearchProfile, kind: KeywordKind) -> list[str]:
     return [k.keyword for k in profile.keywords if k.kind == kind]
 
 
-def location_of(profile: SearchProfile) -> SearchLocation | None:
-    return SearchLocation.model_validate(profile.location_json) if profile.location_json else None
+def locations_of(profile: SearchProfile) -> list[SearchLocation]:
+    return [SearchLocation.model_validate(loc) for loc in profile.locations_json or []]
 
 
 def _queries(profile: SearchProfile, kind: KeywordKind) -> list[str]:
@@ -28,7 +28,7 @@ def build_criteria(profile: SearchProfile) -> SearchCriteria:
         price_min=profile.price_min,
         price_max=profile.price_max,
         currency=profile.currency,
-        location=location_of(profile),
+        locations=locations_of(profile),
         condition=list(profile.condition_json or []),
     )
 
@@ -41,7 +41,7 @@ def build_match_profile(profile: SearchProfile) -> MatchProfile:
         price_min=profile.price_min,
         price_max=profile.price_max,
         currency=profile.currency,
-        location=location_of(profile),
+        locations=tuple(locations_of(profile)),
         conditions=tuple(profile.condition_json or []),
         marketplaces=tuple(m.marketplace_id for m in profile.marketplaces),
     )

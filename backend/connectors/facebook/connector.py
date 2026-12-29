@@ -18,7 +18,7 @@ from connectors.base.models import NormalizedListing, SearchCriteria
 from connectors.facebook.config import METADATA, REQUIRED_COOKIES, FacebookConfig
 from connectors.facebook.normalizer import normalize_item
 from connectors.facebook.parser import listing_nodes
-from connectors.facebook.search import run_search, search_url
+from connectors.facebook.search import run_search, search_targets, search_url
 from connectors.sessions import parse_cookies
 
 
@@ -63,30 +63,38 @@ class FacebookConnector(BaseConnector):
             self.runtime = None
 
     async def search(self, criteria: SearchCriteria) -> list[dict[str, Any]]:
+        return await self._search(criteria, search_targets(self.cfg, criteria))
+
+    async def _search(
+        self, criteria: SearchCriteria, targets: list[tuple[str, int]]
+    ) -> list[dict[str, Any]]:
+        """Search every (place, radius) target; up to `max_results` new listings per target."""
         cookies = self._cookies()
         self.runtime = BrowserRuntime(user_agent=self.cfg.user_agent)
         context = await self.runtime.start(cookies)
         results: list[dict[str, Any]] = []
         seen: set[str] = set()
         try:
-            for term in criteria.query_terms():
-                page = await context.new_page()
-                try:
-                    payloads = await run_search(
-                        page, self.cfg, search_url(self.cfg, term, criteria)
-                    )
-                finally:
-                    await page.close()
-                for node in listing_nodes(payloads, skip_sold=self.cfg.skip_sold):
-                    key = str(node["id"])
-                    if key not in seen:
-                        seen.add(key)
-                        results.append(node)
-                if len(results) >= criteria.max_results:
-                    break
+            for target in targets:
+                found = 0
+                for term in criteria.query_terms():
+                    page = await context.new_page()
+                    try:
+                        url = search_url(self.cfg, term, criteria, target)
+                        payloads = await run_search(page, self.cfg, url)
+                    finally:
+                        await page.close()
+                    for node in listing_nodes(payloads, skip_sold=self.cfg.skip_sold):
+                        key = str(node["id"])
+                        if key not in seen and found < criteria.max_results:
+                            seen.add(key)
+                            results.append(node)
+                            found += 1
+                    if found >= criteria.max_results:
+                        break
         finally:
             await self.close()
-        return results[: criteria.max_results]
+        return results
 
     async def health_check(self) -> dict[str, Any]:
         if not (self.session or {}).get("cookies"):
@@ -96,8 +104,10 @@ class FacebookConnector(BaseConnector):
                 "message": "No session configured",
             }
         try:
-            raws = await self.search(
-                SearchCriteria(keywords=[self.cfg.health_query], max_results=10)
+            # One page is enough for a health check, even when "anywhere" covers several places.
+            raws = await self._search(
+                SearchCriteria(keywords=[self.cfg.health_query], max_results=10),
+                [(self.cfg.default_location, self.cfg.default_radius_km)],
             )
         except Blocked as exc:
             return {"status": "down", "reason": "blocked", "error": str(exc)}

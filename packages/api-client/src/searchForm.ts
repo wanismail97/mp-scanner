@@ -4,6 +4,7 @@
  */
 import type {
   Condition,
+  LocationIn,
   NotificationEventType,
   SearchCreate,
   SearchCriteriaIn,
@@ -87,7 +88,9 @@ export interface SearchFormValues {
   priceMin: string;
   priceMax: string;
   currency: string;
-  state: string;
+  /** Search areas (states); empty = anywhere in Malaysia. */
+  states: string[];
+  /** Radius around each selected state, in km; blank = the marketplace default. */
   radiusKm: string;
   conditions: Condition[];
   interval: IntervalChoice;
@@ -107,7 +110,7 @@ export function emptyValues(marketplaces: string[] = []): SearchFormValues {
     priceMin: "",
     priceMax: "",
     currency: "MYR",
-    state: "",
+    states: [],
     radiusKm: "",
     conditions: [],
     interval: 300,
@@ -119,6 +122,22 @@ export function emptyValues(marketplaces: string[] = []): SearchFormValues {
 }
 
 const isPreset = (list: readonly { seconds: number }[], s: number) => list.some((p) => p.seconds === s);
+
+/** Areas of saved criteria: `locations`, or the older single `location`. */
+function areasOf(c: { locations?: LocationIn[] | null; location?: LocationIn | null }): LocationIn[] {
+  if (c.locations?.length) return c.locations;
+  return c.location ? [c.location] : [];
+}
+
+/** "Pahang, Pulau Pinang · 30 km", or "Anywhere in Malaysia" when there is no area. */
+export function describeAreas(locations: LocationIn[] | null | undefined): string {
+  const areas = locations ?? [];
+  const names = [...new Set(areas.map((a) => a.state || a.city).filter(Boolean))];
+  if (names.length === 0) return "Anywhere in Malaysia";
+  const radii = [...new Set(areas.map((a) => a.radius_km).filter((r) => r != null))];
+  const radius = radii.length === 1 ? ` · ${radii[0]} km` : "";
+  return `${names.join(", ")}${radius}`;
+}
 
 /** Form values from saved search criteria (a search template), with a name to start from. */
 export function fromCriteria(c: SearchCriteriaOut, name = ""): SearchFormValues {
@@ -134,8 +153,8 @@ export function fromCriteria(c: SearchCriteriaOut, name = ""): SearchFormValues 
     priceMin: c.price_min ? String(Number(c.price_min)) : "",
     priceMax: c.price_max ? String(Number(c.price_max)) : "",
     currency: c.currency,
-    state: c.location?.state ?? "",
-    radiusKm: c.location?.radius_km ? String(c.location.radius_km) : "",
+    states: [...new Set(areasOf(c).flatMap((a) => (a.state ? [a.state] : [])))],
+    radiusKm: String(areasOf(c).find((a) => a.radius_km)?.radius_km ?? ""),
     conditions: (c.condition ?? []) as Condition[],
     interval: isPreset(INTERVAL_PRESETS, interval) ? interval : "custom",
     customIntervalMinutes: isPreset(INTERVAL_PRESETS, interval) ? "" : String(interval / 60),
@@ -159,7 +178,7 @@ export function fromSearch(s: SearchOut): SearchFormValues {
       price_min: s.price_min,
       price_max: s.price_max,
       currency: s.currency,
-      location: s.location,
+      locations: s.locations,
       condition: s.condition as Condition[],
       interval_seconds: s.schedule.interval_seconds,
       duration_seconds: s.schedule.duration_seconds,
@@ -189,7 +208,6 @@ export function durationSeconds(v: SearchFormValues): number | null {
 
 export function toPayload(v: SearchFormValues): SearchCreate {
   const radius = numberOrNull(v.radiusKm);
-  const hasLocation = v.state !== "" || radius !== null;
   return {
     name: v.name.trim(),
     keywords: v.keywords,
@@ -198,7 +216,7 @@ export function toPayload(v: SearchFormValues): SearchCreate {
     price_min: numberOrNull(v.priceMin),
     price_max: numberOrNull(v.priceMax),
     currency: v.currency,
-    location: hasLocation ? { country: "MY", state: v.state || null, radius_km: radius } : null,
+    locations: v.states.map((state) => ({ country: "MY", state, radius_km: radius })),
     condition: v.conditions,
     marketplaces: v.marketplaces,
     interval_seconds: intervalSeconds(v),
@@ -223,7 +241,10 @@ export const FIELD_FOR_API: Record<string, keyof SearchFormValues | "_"> = {
   price_min: "priceMin",
   price_max: "priceMax",
   currency: "currency",
-  "location.state": "state",
+  locations: "states",
+  "locations.state": "states",
+  "locations.radius_km": "radiusKm",
+  "location.state": "states",
   "location.radius_km": "radiusKm",
   condition: "conditions",
   interval_seconds: "interval",
@@ -234,7 +255,7 @@ export const FIELD_FOR_API: Record<string, keyof SearchFormValues | "_"> = {
 export function mapFieldErrors(apiErrors: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, msg] of Object.entries(apiErrors)) {
-    const base = key.replace(/\.\d+$/, "");
+    const base = key.replace(/\.\d+(?=\.|$)/g, "");
     const field = FIELD_FOR_API[base] ?? "_";
     out[field] ??= msg;
   }

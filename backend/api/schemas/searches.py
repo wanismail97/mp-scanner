@@ -45,6 +45,25 @@ class LocationIn(BaseModel):
     coordinates: Coordinates | None = None
 
 
+MAX_LOCATIONS = 20
+
+
+def _merge_location(
+    location: LocationIn | None, locations: list[LocationIn] | None
+) -> list[LocationIn] | None:
+    """Fold the single `location` (blueprint 2.2 form) into `locations`; drop duplicates."""
+    if location is not None:
+        if locations:
+            raise ValueError("Send either location or locations, not both")
+        locations = [location]
+    if locations is None:
+        return None
+    unique: dict[str, LocationIn] = {}
+    for loc in locations:
+        unique.setdefault(loc.model_dump_json(exclude_none=True), loc)
+    return list(unique.values())
+
+
 def _check_interval(value: int | None) -> int | None:
     minimum = get_settings().min_interval_seconds
     if value is not None and value < minimum:
@@ -73,6 +92,9 @@ class SearchCriteriaIn(_SearchFields):
     price_min: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     price_max: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     currency: Currency = "MYR"
+    # Search areas; a listing matches when it is in any of them. Empty = anywhere.
+    locations: list[LocationIn] = Field(default_factory=list, max_length=MAX_LOCATIONS)
+    # Single-area form from blueprint 2.2, accepted on input and folded into `locations`.
     location: LocationIn | None = None
     condition: list[Condition] = Field(default_factory=list)
     marketplaces: list[str] = Field(min_length=1)
@@ -84,6 +106,8 @@ class SearchCriteriaIn(_SearchFields):
     def _needs_keyword(self) -> Self:
         if not self.keywords and not self.required_keywords:
             raise ValueError("At least one keyword or required keyword is needed")
+        self.locations = _merge_location(self.location, self.locations) or []
+        self.location = None
         return self
 
 
@@ -133,12 +157,30 @@ class SearchUpdate(_SearchFields):
     price_min: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     price_max: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     currency: Currency | None = None
+    locations: list[LocationIn] | None = Field(default=None, max_length=MAX_LOCATIONS)
     location: LocationIn | None = None
     condition: list[Condition] | None = None
     marketplaces: list[str] | None = Field(default=None, min_length=1)
     interval_seconds: int | None = Field(default=None, gt=0)
     duration_seconds: int | None = Field(default=None, gt=0)
     notifications: list[NotificationEventType] | None = None
+
+    def locations_update(self) -> list[LocationIn] | None:
+        """New search areas, or None when the request does not change them. `location: null`
+        (single-area form) clears them, like `locations: []`."""
+        fields = self.model_fields_set
+        if "location" in fields and "locations" in fields:
+            raise ValueError("Send either location or locations, not both")
+        if "location" in fields:
+            return [self.location] if self.location else []
+        if "locations" in fields:
+            return _merge_location(None, self.locations) or []
+        return None
+
+    @model_validator(mode="after")
+    def _one_location_form(self) -> Self:
+        self.locations_update()
+        return self
 
 
 class ScheduleOut(BaseModel):
@@ -160,6 +202,8 @@ class SearchOut(BaseModel):
     price_min: Decimal | None
     price_max: Decimal | None
     currency: str
+    locations: list[LocationIn]
+    # First of `locations` (blueprint 2.2 single-area form); null = anywhere.
     location: LocationIn | None
     condition: list[str]
     marketplaces: list[str]

@@ -14,7 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Button } from "~/components/Button";
 import { Card } from "~/components/Card";
-import { Chip, Field, Input, Select } from "~/components/Field";
+import { Chip, Field, Input } from "~/components/Field";
 import { marketplacesQuery } from "~/services/api";
 import { KeywordInput } from "./KeywordInput";
 import { KeywordSuggestions, KeywordSyntaxHint } from "./KeywordSuggestions";
@@ -224,34 +224,58 @@ export function SearchForm({
           </div>
         </Section>
 
-        <Section title="Location" description="Optional. Malaysia.">
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="State" error={errors.state}>
-              {(id) => (
-                <Select id={id} value={v.state} onChange={(e) => set("state", e.target.value)}>
-                  <option value="">Anywhere</option>
-                  {MALAYSIA_STATES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </Select>
+        <Section title="Location" description="Malaysia. Pick one or more states, or leave all off.">
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-medium text-muted">States</span>
+              {v.states.length > 0 && (
+                <button
+                  type="button"
+                  className="text-xs text-accent hover:underline"
+                  onClick={() => set("states", [])}
+                >
+                  Clear ({v.states.length})
+                </button>
               )}
-            </Field>
-            <Field label="Radius (km)" error={errors.radiusKm}>
-              {(id, invalid) => (
-                <Input
-                  id={id}
-                  aria-invalid={invalid}
-                  inputMode="numeric"
-                  className="num"
-                  value={v.radiusKm}
-                  onChange={(e) => set("radiusKm", e.target.value)}
-                  placeholder="50"
-                />
-              )}
-            </Field>
+            </div>
+            <fieldset className="flex flex-wrap gap-2" aria-label="States">
+              <Chip selected={v.states.length === 0} onClick={() => set("states", [])}>
+                Anywhere
+              </Chip>
+              {MALAYSIA_STATES.map((s) => (
+                <Chip
+                  key={s}
+                  selected={v.states.includes(s)}
+                  onClick={() => set("states", toggle(v.states, s))}
+                >
+                  {s}
+                </Chip>
+              ))}
+            </fieldset>
+            <span className="text-xs text-subtle">
+              {v.states.length === 0
+                ? "Anywhere searches all of Malaysia, including Sabah and Sarawak."
+                : "A listing matches when it is in any selected state."}
+            </span>
+            {errors.states && <p className="text-xs text-danger">{errors.states}</p>}
           </div>
+          {v.states.length > 0 && (
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Radius (km)" hint="Around each selected state." error={errors.radiusKm}>
+                {(id, invalid) => (
+                  <Input
+                    id={id}
+                    aria-invalid={invalid}
+                    inputMode="numeric"
+                    className="num"
+                    value={v.radiusKm}
+                    onChange={(e) => set("radiusKm", e.target.value)}
+                    placeholder="40"
+                  />
+                )}
+              </Field>
+            </div>
+          )}
         </Section>
 
         <Section title="Schedule" description="How often to scan and for how long.">

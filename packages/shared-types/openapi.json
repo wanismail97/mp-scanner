@@ -2120,6 +2120,14 @@
               }
             ]
           },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/LocationIn"
+            },
+            "maxItems": 20,
+            "title": "Locations",
+            "type": "array"
+          },
           "marketplaces": {
             "items": {
               "type": "string"
@@ -2269,6 +2277,14 @@
               }
             ]
           },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/LocationIn"
+            },
+            "maxItems": 20,
+            "title": "Locations",
+            "type": "array"
+          },
           "marketplaces": {
             "items": {
               "type": "string"
@@ -2411,6 +2427,14 @@
               }
             ]
           },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/LocationIn"
+            },
+            "maxItems": 20,
+            "title": "Locations",
+            "type": "array"
+          },
           "marketplaces": {
             "items": {
               "type": "string"
@@ -2519,6 +2543,13 @@
               }
             ]
           },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/LocationIn"
+            },
+            "title": "Locations",
+            "type": "array"
+          },
           "marketplaces": {
             "items": {
               "type": "string"
@@ -2588,6 +2619,7 @@
           "price_min",
           "price_max",
           "currency",
+          "locations",
           "location",
           "condition",
           "marketplaces",
@@ -2703,6 +2735,21 @@
                 "type": "null"
               }
             ]
+          },
+          "locations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LocationIn"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locations"
           },
           "marketplaces": {
             "anyOf": [

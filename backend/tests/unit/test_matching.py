@@ -13,7 +13,7 @@ PROFILE = MatchProfile(
     price_min=Decimal("500"),
     price_max=Decimal("1500"),
     currency="MYR",
-    location=SearchLocation(country="MY", state="Kedah", radius_km=50),
+    locations=(SearchLocation(country="MY", state="Kedah", radius_km=50),),
     conditions=("used", "new"),
     marketplaces=("mock",),
 )
@@ -88,7 +88,7 @@ def test_location_state_and_radius() -> None:
     assert not run(listing(location="Johor Bahru, Johor")).matched
     assert run(listing(location=None)).matched  # unknown location is not rejected
     centre = Coordinates(lat=6.1248, lon=100.3678)  # Alor Setar
-    p = MatchProfile(location=SearchLocation(coordinates=centre, radius_km=50))
+    p = MatchProfile(locations=(SearchLocation(coordinates=centre, radius_km=50),))
     near = listing(coordinates=Coordinates(lat=6.0, lon=100.4), location=None)
     far = listing(coordinates=Coordinates(lat=1.4927, lon=103.7414), location=None)  # Johor Bahru
     assert evaluate(p, near, first_seen_at=NOW, now=NOW).matched

@@ -30,6 +30,14 @@ Constructor: `BaseConnector(config, *, session=None)`. `config` ialah override d
 `connectors.config` dan disahkan dengan `config_model` (Pydantic, `extra="forbid"`). `session`
 ialah sesi tersimpan (dinyahsulit) untuk connector `requires_session`.
 
+### Kawasan carian
+
+`SearchCriteria.locations` ialah senarai kawasan; `[]` = seluruh Malaysia. `criteria.areas()`
+memberi satu salinan kriteria bagi setiap kawasan (`location` diisi). Connector yang
+`supports_location_filter` membuat satu carian bagi setiap kawasan, dengan `max_results` bagi
+**setiap kawasan** dan ID pendua dibuang merentas kawasan. Connector tanpa penapis lokasi membuat
+satu carian; padanan lokasi kemudian dibuat oleh rule `location` (lihat `docs/ARCHITECTURE.md`).
+
 ### Execution strategy dan routing worker
 
 `execution_strategy`: `http`, `browser`, `api`, `feed`, `mock`. Connector `browser` dihantar
@@ -189,8 +197,16 @@ Aliran: Playwright Chromium dibuka dengan cookie sesi pemilik → `/marketplace/
 terbenam dalam halaman dan respons `/api/graphql/` semasa scroll (`max_scrolls`) → nod
 dengan `marketplace_listing_title` + `id`; item terjual / tersembunyi dilangkau.
 
-Lokasi: negeri carian dipetakan ke slug bandar (`locations`, contoh Kedah → `alorsetar`,
-Pulau Pinang → `penang`); lalai `kualalumpur`. Radius daripada carian atau `default_radius_km` (40).
+Lokasi: negeri setiap kawasan carian dipetakan ke slug bandar (`locations`, contoh Kedah →
+`alorsetar`, Pulau Pinang → `penang`, Pahang → `kuantan`); bandar tanpa negeri guna
+`default_location` (`kualalumpur`). Radius daripada kawasan atau `default_radius_km` (40), maksimum
+500. Setiap kawasan dicari sebagai halaman berasingan (sehingga `max_results` listing baharu bagi
+setiap kawasan; ID pendua dibuang).
+
+Anywhere (tiada kawasan): Facebook tidak mempunyai carian seluruh negara, jadi connector mencari di
+sekitar setiap slug dalam `anywhere_locations` (lalai `kualalumpur`, `kuching`, `kotakinabalu`) pada
+radius `anywhere_radius_km` (lalai 500) — meliputi Semenanjung, Sarawak dan Sabah. Ini 3 muatan
+halaman bagi setiap keyword. Senarai kosong = hanya `default_location` (tingkah laku lama).
 
 Sesi: cookie `c_user` dan `xs` wajib. `expires_at` = tarikh tamat terawal antara keduanya.
 Tanpa sesi, health = `down / session_required` dan browser tidak dibuka.
@@ -198,7 +214,8 @@ Tanpa sesi, health = `down / session_required` dan browser tidak dibuka.
 > Menggunakan akaun peribadi untuk automasi melanggar terma Meta; akaun mungkin disekat.
 > Pemilik telah menerima risiko ini.
 
-Config: `base_url`, `search_path`, `default_location`, `locations`, `default_radius_km`, `sort`,
+Config: `base_url`, `search_path`, `default_location`, `locations`, `default_radius_km`,
+`anywhere_locations`, `anywhere_radius_km`, `sort`,
 `max_scrolls` (3), `scroll_wait_seconds` (2), `navigation_timeout_seconds` (45), `skip_sold`,
 `user_agent`, `health_query`. Pelayar: `MPS_BROWSER_EXECUTABLE_PATH`, `MPS_BROWSER_HEADLESS`.
 

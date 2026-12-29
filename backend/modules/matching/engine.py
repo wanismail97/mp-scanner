@@ -13,6 +13,7 @@ from typing import Any
 from connectors.base.models import Coordinates, NormalizedListing, SearchLocation
 from modules.matching.keywords import TextIndex, keyword_in
 from modules.matching.market import MIN_MARKET_SAMPLES, MarketReference
+from modules.matching.places import state_places
 
 WEIGHTS = {"keyword": 30, "price": 30, "location": 15, "condition": 15, "freshness": 10}
 
@@ -32,7 +33,8 @@ class MatchProfile:
     price_min: Decimal | None = None
     price_max: Decimal | None = None
     currency: str = "MYR"
-    location: SearchLocation | None = None
+    # Search areas: a listing must be in one of them. Empty = anywhere.
+    locations: tuple[SearchLocation, ...] = ()
     conditions: tuple[str, ...] = ()
     marketplaces: tuple[str, ...] = ()
     market: MarketReference | None = None
@@ -131,11 +133,8 @@ def _price_rule(profile: MatchProfile, listing: NormalizedListing) -> tuple[bool
     return True, w / 2, "price above minimum" if lo is not None else "no price filter"
 
 
-def _location_rule(profile: MatchProfile, listing: NormalizedListing) -> tuple[bool, float, str]:
+def _area_rule(loc: SearchLocation, listing: NormalizedListing) -> tuple[bool, float, str]:
     w = WEIGHTS["location"]
-    loc = profile.location
-    if loc is None or (not loc.state and not loc.city and not loc.coordinates):
-        return True, w, "no location filter"
     if loc.coordinates and loc.radius_km and listing.coordinates:
         distance = haversine_km(loc.coordinates, listing.coordinates)
         if distance > loc.radius_km:
@@ -145,9 +144,24 @@ def _location_rule(profile: MatchProfile, listing: NormalizedListing) -> tuple[b
         return True, w / 3, "listing location unknown"
     text = TextIndex.build(listing.location)
     wanted = [p for p in (loc.city, loc.state) if p]
-    if any(keyword_in(p, text) for p in wanted):
+    places = [*wanted, *(state_places(loc.state) if loc.state else ())]
+    if any(keyword_in(p, text) for p in places):
         return True, w, "location matched"
     return False, 0, f"location '{listing.location}' not in {wanted}"
+
+
+def _location_rule(profile: MatchProfile, listing: NormalizedListing) -> tuple[bool, float, str]:
+    """The listing must be in one of the search areas; the best-scoring area counts."""
+    areas = [a for a in profile.locations if a.state or a.city or a.coordinates]
+    if not areas:
+        return True, WEIGHTS["location"], "no location filter"
+    results = [_area_rule(a, listing) for a in areas]
+    passed = [r for r in results if r[0]]
+    if passed:
+        return max(passed, key=lambda r: r[1])
+    if len(results) == 1:
+        return results[0]
+    return False, 0, f"location '{listing.location}' not in any of {len(results)} search areas"
 
 
 def _condition_rule(profile: MatchProfile, listing: NormalizedListing) -> tuple[bool, float, str]:

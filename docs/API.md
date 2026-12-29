@@ -175,7 +175,10 @@ Tambahan operasi (di luar `/api/v1`): `GET /healthz` — semakan DB + Valkey unt
   "price_min": 500,
   "price_max": 1500,
   "currency": "MYR",
-  "location": {"country": "MY", "state": "Kedah", "radius_km": 50},
+  "locations": [
+    {"country": "MY", "state": "Kedah", "radius_km": 50},
+    {"country": "MY", "state": "Pahang", "radius_km": 50}
+  ],
   "condition": ["used", "new"],
   "marketplaces": ["mock"],
   "interval_seconds": 300,
@@ -191,7 +194,8 @@ Tambahan operasi (di luar `/api/v1`): `GET /healthz` — semakan DB + Valkey unt
 | `exclude_keywords` | Listing ditolak jika mana-mana ada |
 | `keywords` / `required_keywords` | Sekurang-kurangnya satu keyword diperlukan |
 | `price_min` ≤ `price_max` | Inklusif |
-| `location` | `country`, `state`, `city`, `radius_km`, `coordinates {lat, lon}` — semuanya pilihan |
+| `locations` | Senarai kawasan carian (maksimum 20; pendua dibuang). Setiap kawasan: `country`, `state`, `city`, `radius_km`, `coordinates {lat, lon}` — semuanya pilihan. `[]` = mana-mana di Malaysia. Listing lulus jika berada dalam **mana-mana** kawasan |
+| `location` | Bentuk lama: satu kawasan, dijadikan `locations: [location]`. Jangan hantar bersama `locations` (422). Dalam `PATCH`, `location: null` = kosongkan kawasan. Respons `SearchOut` masih membawa `location` = kawasan pertama (atau `null`) |
 | `condition` | `new`, `like_new`, `used`, `refurbished`, `for_parts` |
 | `marketplaces` | Mesti wujud dan aktif dalam `/marketplaces` |
 | `interval_seconds` | ≥ `MPS_MIN_INTERVAL_SECONDS` (lalai 60). Pratetap UI: 60, 300, 600, 900, 1800, 3600 atau custom |
