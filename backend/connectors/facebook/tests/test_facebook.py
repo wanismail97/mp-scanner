@@ -60,7 +60,9 @@ def test_search_url_uses_location_radius_and_price() -> None:
             location=SearchLocation(state="Kedah", radius_km=20),
         ),
     )
-    assert url.startswith("https://www.facebook.com/marketplace/alorsetar/search/?query=iphone+15")
+    assert url.startswith(
+        "https://www.facebook.com/marketplace/alor-setar-kedah/search/?query=iphone+15"
+    )
     assert "minPrice=100" in url and "maxPrice=5000" in url and "radius=20" in url
     assert "sortBy=creation_time_descend" in url
     city_only = search_url(
@@ -94,8 +96,8 @@ def test_each_search_area_gets_its_own_target() -> None:
         ],
     )
     assert search_targets(cfg, criteria) == [
-        ("kuantan", 40),
-        ("alorsetar", 20),
+        ("kuantan-pahang", 40),
+        ("alor-setar-kedah", 20),
         ("kotakinabalu", 500),
     ]
 
@@ -237,7 +239,10 @@ async def test_browser_search_visits_every_area_and_dedups(fake_marketplace: str
         )
     )
     visited = [p.split("?")[0] for p in _FakeMarketplace.pages]
-    assert visited == ["/marketplace/alorsetar/search/", "/marketplace/kuantan/search/"]
+    assert visited == [
+        "/marketplace/alor-setar-kedah/search/",
+        "/marketplace/kuantan-pahang/search/",
+    ]
     # Both pages return the same listings; each is kept once.
     assert [r["id"] for r in raws] == ["900000000000001", "900000000000003"]
     assert c.runtime is None
