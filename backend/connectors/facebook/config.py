@@ -47,7 +47,7 @@ DEFAULT_LOCATIONS = {
     "Sabah": "kotakinabalu",
     "Sarawak": "kuching",
     "Selangor": "shahalam",
-    "Terengganu": "kuala-marang-terengganu",
+    "Terengganu": "kuala-terengganu",
     "Kuala Lumpur": "kualalumpur",
     "Labuan": "labuan",
     "Putrajaya": "putrajaya",
