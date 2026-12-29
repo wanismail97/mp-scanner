@@ -21,3 +21,10 @@ apps/android/ios/
 google-services.json
 *.keystore
 secrets/
+
+# Database dumps, env copies and app builds: private data or large binaries
+backups/
+*.sql.gz
+*.apk
+.env.*
+!.env.example
