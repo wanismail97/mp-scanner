@@ -213,9 +213,11 @@ worker → notifications (pending) → scheduler push_loop (setiap MPS_PUSH_INTE
 - Connector HTTP (Carousell, Mudah, Shopee, Lazada) menggunakan `HttpFetcher` (httpx) dengan had
   kadar per connector, retry segera untuk ralat rangkaian / 5xx, dan pemetaan status kepada ralat
   connector. Connector browser (Facebook) membuka Chromium dengan cookie sesi pemilik.
-- Sebelum menjalankan connector `requires_session`, worker memuatkan dan menyahsulit sesi daripada
-  `connector_sessions`; sesi tiada / tamat → `SessionRequired`.
-- `Blocked` dan `SessionRequired` tidak diulang. Worker menanda connector `down` dengan
+- Sebelum menjalankan connector `requires_session`, worker mengambil sesi aktif seterusnya secara
+  bergilir daripada `connector_sessions` (paling lama tidak digunakan dahulu) dan menyahsulitnya;
+  tiada sesi aktif → `SessionRequired`.
+- `Blocked` dan `SessionRequired` tidak diulang, termasuk dengan akaun lain. Worker menanda sesi
+  yang gagal, menanda connector `degraded` (masih ada sesi aktif) atau `down` (tiada), dengan
   `health_details.reason`, dan notifikasi `connector_error` dicipta seperti kegagalan lain.
 - Tiada pintasan anti-bot (CAPTCHA, stealth, proxy). Lihat `docs/CONNECTORS.md`.
 

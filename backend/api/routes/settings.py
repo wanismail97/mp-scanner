@@ -7,6 +7,8 @@ from fastapi import APIRouter, Depends
 from api.dependencies.db import SessionDep
 from api.dependencies.user import CurrentUser
 from api.schemas.settings import (
+    ConnectorSessionSettingsIn,
+    ConnectorSessionSettingsOut,
     FeaturesOut,
     KeywordSuggestionOut,
     KeywordSuggestionsIn,
@@ -15,6 +17,7 @@ from api.schemas.settings import (
     TelegramSettingsOut,
     TelegramTestOut,
 )
+from core.app_settings import CONNECTOR_SESSION_LIMIT, connector_session_limit, set_setting
 from core.config import get_settings
 from core.errors import BadGateway, ServiceUnavailable, ValidationFailed
 from core.models import User
@@ -53,6 +56,22 @@ def _telegram_out(user: User) -> TelegramSettingsOut:
         enabled=user.telegram_enabled,
         chat_id=user.telegram_chat_id,
     )
+
+
+@router.get("/settings/connector-sessions", response_model=ConnectorSessionSettingsOut)
+async def get_connector_session_settings(session: SessionDep) -> ConnectorSessionSettingsOut:
+    return ConnectorSessionSettingsOut(limit=await connector_session_limit(session))
+
+
+@router.put("/settings/connector-sessions", response_model=ConnectorSessionSettingsOut)
+async def put_connector_session_settings(
+    body: ConnectorSessionSettingsIn, session: SessionDep
+) -> ConnectorSessionSettingsOut:
+    """Set the session limit. Lowering it keeps sessions already stored; it only stops new
+    ones from being added until the count is below the limit."""
+    await set_setting(session, CONNECTOR_SESSION_LIMIT, body.limit)
+    await session.commit()
+    return ConnectorSessionSettingsOut(limit=body.limit)
 
 
 @router.get("/settings/telegram", response_model=TelegramSettingsOut)

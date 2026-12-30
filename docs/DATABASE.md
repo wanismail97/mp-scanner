@@ -7,7 +7,7 @@ cd backend
 MPS_DATABASE_URL=postgresql+asyncpg://user:pass@host:5432/db uv run alembic upgrade head
 ```
 
-Migration: lihat jadual di bawah (`0001`–`0005`).
+Migration: lihat jadual di bawah (`0001`–`0006`).
 
 ## Migration
 
@@ -18,6 +18,7 @@ Migration: lihat jadual di bawah (`0001`–`0005`).
 | `0003` | Penghantaran push: `notifications.delivery_attempts`, index `ix_notifications_pending` (Phase 3) |
 | `0004` | Intelligence: jadual `search_templates`, `listing_matches.score_details`, `notifications.telegram_status` / `telegram_attempts` + index `ix_notifications_telegram_pending`, `users.telegram_chat_id` / `telegram_enabled` (Phase 5) |
 | `0005` | Beberapa kawasan carian: `search_profiles.locations_json` (JSONB senarai, lalai `[]`) menggantikan `location_json`; data lama dipindah sebagai senarai satu kawasan. `criteria` templat ditukar daripada `location` kepada `locations`. Downgrade mengekalkan kawasan pertama |
+| `0006` | Beberapa sesi cookie per connector: `connector_sessions` tambah `label`, `status`, `last_used_at`, `use_count`, `last_error`; sesi sedia ada dinamakan "Session 1". Jadual baharu `app_settings`. Downgrade memadam `app_settings` dan menyimpan hanya sesi terbaru bagi setiap connector |
 
 ## Jadual (blueprint 7.1)
 
@@ -39,7 +40,8 @@ Migration: lihat jadual di bawah (`0001`–`0005`).
 | `listing_matches` | `listing_id`, `search_profile_id`, `scan_run_id`, `deal_score`, `score_breakdown`, `last_price`, `last_content_hash`, `first_matched_at`, `last_matched_at` | Unik per (listing, profil) |
 | `notifications` | `user_id`, `search_profile_id`, `listing_id`, `scan_run_id`, `event_type`, `event_key` (unik), `title`, `body`, `payload`, `status` (`pending` / `sent` / `skipped` / `failed`), `delivery_attempts`, `created_at`, `sent_at`, `read_at` | Inbox + dedup (9.3); partial index `ix_notifications_pending` pada `created_at WHERE status='pending'` untuk penghantaran push |
 | `watchlists` | `user_id`, `listing_id`, `note` | Unik per (user, listing) |
-| `connector_sessions` | `connector_id`, `session_metadata`, `expires_at` | Sesi log masuk connector (Phase 4). Satu baris per connector. `session_metadata = {"v": 1, "ciphertext", "cookie_names", "cookie_count"}` — cookie disulitkan (Fernet, kunci HKDF daripada `MPS_AUTH_SECRET_KEY`); nilai tidak pernah disimpan dalam teks biasa |
+| `connector_sessions` | `connector_id`, `label`, `status`, `session_metadata`, `expires_at`, `last_used_at`, `use_count`, `last_error` | Sesi log masuk connector (Phase 4). Beberapa baris (akaun) per connector, had dalam `app_settings`; scan menggunakan sesi `active` secara bergilir (`last_used_at` paling lama dahulu). `session_metadata = {"v": 1, "ciphertext", "cookie_names", "cookie_count"}` — cookie disulitkan (Fernet, kunci HKDF daripada `MPS_AUTH_SECRET_KEY`); nilai tidak pernah disimpan dalam teks biasa |
+| `app_settings` | `key` (PK), `value` (JSONB), `updated_at` | Tetapan aplikasi tunggal. Kunci: `connector_session_limit` (lalai 5, 1–20) |
 | `search_templates` | `user_id`, `name`, `criteria` (JSONB) | Templat carian (Phase 5). `criteria` = medan carian tanpa nama, disahkan seperti `POST /searches`. Unik `(user_id, name)` |
 | `scan_errors` | `scan_run_id`, `connector_id`, `attempt`, `error_type`, `message`, `details`, `retryable` | Setiap kegagalan / listing tidak sah |
 

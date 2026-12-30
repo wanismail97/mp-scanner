@@ -153,7 +153,7 @@
       },
       "ConnectorSessionIn": {
         "additionalProperties": false,
-        "description": "Cookies of the owner's logged-in browser session.\n\n`cookies`: a list of cookie objects as exported by a browser extension (Cookie-Editor:\nname, value, domain, path, expirationDate, httpOnly, secure, sameSite), a Playwright\n`storage_state` object, or a `Cookie` header string.",
+        "description": "Cookies of one logged-in browser session (one account).\n\n`cookies`: a list of cookie objects as exported by a browser extension (Cookie-Editor:\nname, value, domain, path, expirationDate, httpOnly, secure, sameSite), a Playwright\n`storage_state` object, or a `Cookie` header string. `label`: a name to tell sessions\napart (default \"Session N\").",
         "properties": {
           "cookies": {
             "anyOf": [
@@ -173,6 +173,12 @@
               }
             ],
             "title": "Cookies"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Label",
+            "type": "string"
           }
         },
         "required": [
@@ -182,12 +188,8 @@
         "type": "object"
       },
       "ConnectorSessionOut": {
-        "description": "Session status. Cookie values are never returned.",
+        "description": "One stored session. Cookie values are never returned.",
         "properties": {
-          "configured": {
-            "title": "Configured",
-            "type": "boolean"
-          },
           "connector_id": {
             "title": "Connector Id",
             "type": "string"
@@ -203,6 +205,11 @@
             "title": "Cookie Names",
             "type": "array"
           },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
           "expires_at": {
             "anyOf": [
               {
@@ -215,7 +222,27 @@
             ],
             "title": "Expires At"
           },
-          "updated_at": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_used_at": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -225,18 +252,144 @@
                 "type": "null"
               }
             ],
-            "title": "Updated At"
+            "title": "Last Used At"
+          },
+          "status": {
+            "description": "active | expired | session_required | blocked | unreadable. Only active sessions are used by scans.",
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "use_count": {
+            "title": "Use Count",
+            "type": "integer"
           }
         },
         "required": [
+          "id",
           "connector_id",
-          "configured",
+          "label",
+          "status",
           "cookie_count",
           "cookie_names",
           "expires_at",
+          "last_used_at",
+          "use_count",
+          "last_error",
+          "created_at",
           "updated_at"
         ],
         "title": "ConnectorSessionOut",
+        "type": "object"
+      },
+      "ConnectorSessionSettingsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "description": "Most cookie sessions one connector may hold",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit"
+        ],
+        "title": "ConnectorSessionSettingsIn",
+        "type": "object"
+      },
+      "ConnectorSessionSettingsOut": {
+        "properties": {
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "max_limit": {
+            "default": 20,
+            "title": "Max Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit"
+        ],
+        "title": "ConnectorSessionSettingsOut",
+        "type": "object"
+      },
+      "ConnectorSessionUpdate": {
+        "additionalProperties": false,
+        "description": "Rename a session and/or replace its cookies (which makes it active again).",
+        "properties": {
+          "cookies": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cookies"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "title": "ConnectorSessionUpdate",
+        "type": "object"
+      },
+      "ConnectorSessionsOut": {
+        "description": "Sessions of a connector, in the order they were added. Scans use the active ones in\nturn (least recently used first).",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectorSessionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "description": "Most sessions one connector may hold (Settings)",
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit",
+          "active",
+          "items"
+        ],
+        "title": "ConnectorSessionsOut",
         "type": "object"
       },
       "ConnectorTestIn": {
@@ -3379,9 +3532,9 @@
         ]
       }
     },
-    "/api/v1/connectors/{connector_id}/session": {
-      "delete": {
-        "operationId": "delete_connector_session_api_v1_connectors__connector_id__session_delete",
+    "/api/v1/connectors/{connector_id}/sessions": {
+      "get": {
+        "operationId": "list_connector_sessions_api_v1_connectors__connector_id__sessions_get",
         "parameters": [
           {
             "in": "path",
@@ -3389,6 +3542,109 @@
             "required": true,
             "schema": {
               "title": "Connector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorSessionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Connector Sessions",
+        "tags": [
+          "connectors"
+        ]
+      },
+      "post": {
+        "description": "Store one more session (encrypted cookies of another account). Scans use the active\nsessions in turn.",
+        "operationId": "add_connector_session_api_v1_connectors__connector_id__sessions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectorSessionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorSessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Connector Session",
+        "tags": [
+          "connectors"
+        ]
+      }
+    },
+    "/api/v1/connectors/{connector_id}/sessions/{session_id}": {
+      "delete": {
+        "operationId": "delete_connector_session_api_v1_connectors__connector_id__sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
               "type": "string"
             }
           }
@@ -3413,8 +3669,9 @@
           "connectors"
         ]
       },
-      "get": {
-        "operationId": "get_connector_session_api_v1_connectors__connector_id__session_get",
+      "patch": {
+        "description": "Rename a session, or paste new cookies for it (it becomes active again).",
+        "operationId": "update_connector_session_api_v1_connectors__connector_id__sessions__session_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -3424,45 +3681,14 @@
               "title": "Connector Id",
               "type": "string"
             }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConnectorSessionOut"
-                }
-              }
-            },
-            "description": "Successful Response"
           },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Connector Session",
-        "tags": [
-          "connectors"
-        ]
-      },
-      "put": {
-        "description": "Store the owner's session cookies (encrypted) for a connector that requires a login.",
-        "operationId": "put_connector_session_api_v1_connectors__connector_id__session_put",
-        "parameters": [
           {
             "in": "path",
-            "name": "connector_id",
+            "name": "session_id",
             "required": true,
             "schema": {
-              "title": "Connector Id",
+              "format": "uuid",
+              "title": "Session Id",
               "type": "string"
             }
           }
@@ -3471,7 +3697,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConnectorSessionIn"
+                "$ref": "#/components/schemas/ConnectorSessionUpdate"
               }
             }
           },
@@ -3499,7 +3725,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Put Connector Session",
+        "summary": "Update Connector Session",
         "tags": [
           "connectors"
         ]
@@ -4822,6 +5048,67 @@
         "summary": "Template From Search",
         "tags": [
           "templates"
+        ]
+      }
+    },
+    "/api/v1/settings/connector-sessions": {
+      "get": {
+        "operationId": "get_connector_session_settings_api_v1_settings_connector_sessions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorSessionSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Connector Session Settings",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "description": "Set the session limit. Lowering it keeps sessions already stored; it only stops new\nones from being added until the count is below the limit.",
+        "operationId": "put_connector_session_settings_api_v1_settings_connector_sessions_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectorSessionSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorSessionSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Connector Session Settings",
+        "tags": [
+          "settings"
         ]
       }
     },

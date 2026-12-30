@@ -1,7 +1,7 @@
 """Facebook Marketplace connector configuration.
 
 Runs on the browser worker (Playwright) with the owner's own Facebook session (cookies set
-with PUT /connectors/facebook/session). Automated access with a personal account is against
+with POST /connectors/facebook/sessions). Automated access with a personal account is against
 Meta's terms; the account may be restricted. The owner accepted this risk (Phase 4 decision).
 
 The URL layout and location slugs are expected values, NOT verified from the development

@@ -106,26 +106,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/connectors/{connector_id}/session": {
+    "/api/v1/connectors/{connector_id}/sessions": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get Connector Session */
-        get: operations["get_connector_session_api_v1_connectors__connector_id__session_get"];
+        /** List Connector Sessions */
+        get: operations["list_connector_sessions_api_v1_connectors__connector_id__sessions_get"];
+        put?: never;
         /**
-         * Put Connector Session
-         * @description Store the owner's session cookies (encrypted) for a connector that requires a login.
+         * Add Connector Session
+         * @description Store one more session (encrypted cookies of another account). Scans use the active
+         *     sessions in turn.
          */
-        put: operations["put_connector_session_api_v1_connectors__connector_id__session_put"];
-        post?: never;
-        /** Delete Connector Session */
-        delete: operations["delete_connector_session_api_v1_connectors__connector_id__session_delete"];
+        post: operations["add_connector_session_api_v1_connectors__connector_id__sessions_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connectors/{connector_id}/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Connector Session */
+        delete: operations["delete_connector_session_api_v1_connectors__connector_id__sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Connector Session
+         * @description Rename a session, or paste new cookies for it (it becomes active again).
+         */
+        patch: operations["update_connector_session_api_v1_connectors__connector_id__sessions__session_id__patch"];
         trace?: never;
     };
     "/api/v1/connectors/{connector_id}/test": {
@@ -528,6 +549,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/connector-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Connector Session Settings */
+        get: operations["get_connector_session_settings_api_v1_settings_connector_sessions_get"];
+        /**
+         * Put Connector Session Settings
+         * @description Set the session limit. Lowering it keeps sessions already stored; it only stops new
+         *     ones from being added until the count is below the limit.
+         */
+        put: operations["put_connector_session_settings_api_v1_settings_connector_sessions_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/telegram": {
         parameters: {
             query?: never;
@@ -707,11 +750,12 @@ export interface components {
         };
         /**
          * ConnectorSessionIn
-         * @description Cookies of the owner's logged-in browser session.
+         * @description Cookies of one logged-in browser session (one account).
          *
          *     `cookies`: a list of cookie objects as exported by a browser extension (Cookie-Editor:
          *     name, value, domain, path, expirationDate, httpOnly, secure, sameSite), a Playwright
-         *     `storage_state` object, or a `Cookie` header string.
+         *     `storage_state` object, or a `Cookie` header string. `label`: a name to tell sessions
+         *     apart (default "Session N").
          */
         ConnectorSessionIn: {
             /** Cookies */
@@ -720,24 +764,101 @@ export interface components {
             }[] | {
                 [key: string]: unknown;
             } | string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
         };
         /**
          * ConnectorSessionOut
-         * @description Session status. Cookie values are never returned.
+         * @description One stored session. Cookie values are never returned.
          */
         ConnectorSessionOut: {
-            /** Configured */
-            configured: boolean;
             /** Connector Id */
             connector_id: string;
             /** Cookie Count */
             cookie_count: number;
             /** Cookie Names */
             cookie_names: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
             /** Expires At */
             expires_at: string | null;
-            /** Updated At */
-            updated_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Last Error */
+            last_error: string | null;
+            /** Last Used At */
+            last_used_at: string | null;
+            /**
+             * Status
+             * @description active | expired | session_required | blocked | unreadable. Only active sessions are used by scans.
+             */
+            status: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Use Count */
+            use_count: number;
+        };
+        /** ConnectorSessionSettingsIn */
+        ConnectorSessionSettingsIn: {
+            /**
+             * Limit
+             * @description Most cookie sessions one connector may hold
+             */
+            limit: number;
+        };
+        /** ConnectorSessionSettingsOut */
+        ConnectorSessionSettingsOut: {
+            /** Limit */
+            limit: number;
+            /**
+             * Max Limit
+             * @default 20
+             */
+            max_limit: number;
+        };
+        /**
+         * ConnectorSessionUpdate
+         * @description Rename a session and/or replace its cookies (which makes it active again).
+         */
+        ConnectorSessionUpdate: {
+            /** Cookies */
+            cookies?: {
+                [key: string]: unknown;
+            }[] | {
+                [key: string]: unknown;
+            } | string | null;
+            /** Label */
+            label?: string | null;
+        };
+        /**
+         * ConnectorSessionsOut
+         * @description Sessions of a connector, in the order they were added. Scans use the active ones in
+         *     turn (least recently used first).
+         */
+        ConnectorSessionsOut: {
+            /** Active */
+            active: number;
+            /** Items */
+            items: components["schemas"]["ConnectorSessionOut"][];
+            /**
+             * Limit
+             * @description Most sessions one connector may hold (Settings)
+             */
+            limit: number;
         };
         /** ConnectorTestIn */
         ConnectorTestIn: {
@@ -1815,7 +1936,7 @@ export interface operations {
             };
         };
     };
-    get_connector_session_api_v1_connectors__connector_id__session_get: {
+    list_connector_sessions_api_v1_connectors__connector_id__sessions_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1832,7 +1953,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConnectorSessionOut"];
+                    "application/json": components["schemas"]["ConnectorSessionsOut"];
                 };
             };
             /** @description Validation Error */
@@ -1846,7 +1967,7 @@ export interface operations {
             };
         };
     };
-    put_connector_session_api_v1_connectors__connector_id__session_put: {
+    add_connector_session_api_v1_connectors__connector_id__sessions_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -1862,7 +1983,7 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1881,12 +2002,13 @@ export interface operations {
             };
         };
     };
-    delete_connector_session_api_v1_connectors__connector_id__session_delete: {
+    delete_connector_session_api_v1_connectors__connector_id__sessions__session_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 connector_id: string;
+                session_id: string;
             };
             cookie?: never;
         };
@@ -1898,6 +2020,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_connector_session_api_v1_connectors__connector_id__sessions__session_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connector_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorSessionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorSessionOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2722,6 +2880,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_connector_session_settings_api_v1_settings_connector_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorSessionSettingsOut"];
+                };
+            };
+        };
+    };
+    put_connector_session_settings_api_v1_settings_connector_sessions_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorSessionSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorSessionSettingsOut"];
                 };
             };
             /** @description Validation Error */

@@ -7,6 +7,7 @@ required, results are embedded in the page and more arrive via /api/graphql/ on 
 
 import json
 import os
+import re
 import shutil
 import threading
 from collections.abc import Iterator
@@ -151,6 +152,7 @@ CHROMIUM = _chromium()
 class _FakeMarketplace(BaseHTTPRequestHandler):
     graphql_calls = 0
     pages: ClassVar[list[str]] = []
+    users: ClassVar[list[str | None]] = []  # c_user cookie sent with each marketplace page
 
     def _send(
         self, status: int, body: str, ctype: str = "text/html", location: str | None = None
@@ -167,7 +169,9 @@ class _FakeMarketplace(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path.startswith("/marketplace/"):
             type(self).pages.append(self.path)
-            if "c_user=" not in (self.headers.get("Cookie") or ""):
+            user = re.search(r"c_user=([^;]+)", self.headers.get("Cookie") or "")
+            type(self).users.append(user.group(1) if user else None)
+            if user is None:
                 self._send(302, "", location="/login/?next=marketplace")
                 return
             self._send(200, PAGE)
@@ -199,6 +203,7 @@ def fake_marketplace(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     thread.start()
     _FakeMarketplace.graphql_calls = 0
     _FakeMarketplace.pages = []
+    _FakeMarketplace.users = []
     yield f"http://127.0.0.1:{server.server_address[1]}"
     server.shutdown()
     monkeypatch.delenv("MPS_BROWSER_EXECUTABLE_PATH")

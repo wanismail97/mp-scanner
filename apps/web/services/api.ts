@@ -2,6 +2,7 @@
 import { createApiClient, unwrap } from "@mp-scanner/api-client";
 import type {
   ConnectorOut,
+  ConnectorSessionSettingsOut,
   FeaturesOut,
   ListingDetailOut,
   ListingOut,
@@ -35,6 +36,8 @@ export const keys = {
   features: ["features"] as const,
   templates: ["templates"] as const,
   telegram: ["settings", "telegram"] as const,
+  sessionSettings: ["settings", "connector-sessions"] as const,
+  connectorSessions: (id: string) => ["connectors", id, "sessions"] as const,
   compare: (ids: string[]) => ["listings", "compare", ids] as const,
 };
 
@@ -139,6 +142,11 @@ export const featuresQuery = queryOptions({
 export const templatesQuery = queryOptions({
   queryKey: keys.templates,
   queryFn: (): Promise<TemplateOut[]> => unwrap(api.GET("/api/v1/templates")),
+});
+
+export const sessionSettingsQuery = queryOptions({
+  queryKey: keys.sessionSettings,
+  queryFn: (): Promise<ConnectorSessionSettingsOut> => unwrap(api.GET("/api/v1/settings/connector-sessions")),
 });
 
 export const telegramQuery = queryOptions({

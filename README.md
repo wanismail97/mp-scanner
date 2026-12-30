@@ -66,9 +66,11 @@ halaman **Marketplaces** dan **Connectors**, kemudian jalankan **Health check**.
 
 Facebook memerlukan sesi akaun anda sendiri: log masuk ke facebook.com dalam pelayar, eksport
 cookie (contoh: sambungan Cookie-Editor → Export → JSON), kemudian tampal di **Connectors →
-Facebook Marketplace → Session**. Cookie `c_user` dan `xs` wajib; ia disimpan tersulit. Apabila
-sesi tamat, connector ditanda `down` (`session_required`) — tampal cookie baharu. Automasi akaun
-peribadi melanggar terma Meta dan akaun mungkin disekat.
+Facebook Marketplace → Sessions → Add session**. Cookie `c_user` dan `xs` wajib; ia disimpan
+tersulit. Anda boleh menambah beberapa akaun (had di **Settings → Connector sessions**, lalai 5);
+setiap scan menggunakan akaun seterusnya secara bergilir. Sesi yang tamat atau disekat dilangkau
+sehingga cookie baharu ditampal (**Replace cookies**); connector ditanda `down` hanya apabila tiada
+sesi aktif lagi. Automasi akaun peribadi melanggar terma Meta dan akaun mungkin disekat.
 
 Connector tidak memintas sekatan anti-bot (CAPTCHA, challenge). Jika disekat, ia berhenti dan
 melaporkan `blocked`.

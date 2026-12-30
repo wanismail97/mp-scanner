@@ -442,9 +442,25 @@ class ConnectorSession(Base):
     connector_id: Mapped[str] = mapped_column(
         ForeignKey("connectors.id", ondelete="CASCADE"), index=True
     )
+    label: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    # active | expired | session_required | blocked | unreadable. Only active sessions are used.
+    status: Mapped[str] = mapped_column(String(20), default="active", server_default="active")
     session_metadata: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    use_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class AppSetting(Base):
+    """System-wide settings edited in the UI (key -> JSON value)."""
+
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    value: Mapped[Any] = mapped_column(JSONB, nullable=False)
     updated_at: Mapped[datetime] = _updated_at()
 
 

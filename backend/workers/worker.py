@@ -28,7 +28,7 @@ from connectors.base.exceptions import (
     SessionRequired,
 )
 from connectors.registry import get_connector_class
-from connectors.sessions import load_session
+from connectors.sessions import SessionStatus, mark_session_failed, pick_session
 from core.config import Settings, get_settings
 from core.database import db_now, session_scope
 from core.enums import (
@@ -76,6 +76,8 @@ class ClaimedJob:
     user_id: uuid.UUID
     profile_name: str
     session_data: dict[str, object] | None = None
+    session_id: uuid.UUID | None = None
+    session_label: str | None = None
 
 
 class Worker:
@@ -165,8 +167,8 @@ class Worker:
             if run.status == ScanRunStatus.QUEUED:
                 run.status = ScanRunStatus.RUNNING.value
                 run.started_at = now
-            session_data = (
-                await load_session(session, connector.id)
+            picked = (
+                await pick_session(session, connector.id)
                 if (connector.capabilities or {}).get("requires_session")
                 else None
             )
@@ -179,7 +181,9 @@ class Worker:
                 profile_id=profile.id,
                 user_id=profile.user_id,
                 profile_name=profile.name,
-                session_data=session_data,
+                session_data=picked.data if picked else None,
+                session_id=picked.id if picked else None,
+                session_label=picked.label if picked else None,
             )
 
     # ---------------------------------------------------------------- execute
@@ -194,6 +198,7 @@ class Worker:
             scan_run_id=str(job.scan_run_id),
             connector_id=job.connector_id,
             attempt=claimed.attempt,
+            session=claimed.session_label,
         )
         try:
             stats = await self._execute(claimed)
@@ -356,14 +361,30 @@ class Worker:
                 )
             )
             if isinstance(exc, Blocked | SessionRequired):
-                # Surface it on the Connectors page until the next successful health check.
+                reason = "blocked" if isinstance(exc, Blocked) else "session_required"
+                # The session that failed stops being used until its cookies are replaced. The
+                # scan is not retried with another session; the next scan takes the next one.
+                active_left = 0
+                if claimed.session_id is not None:
+                    active_left = await mark_session_failed(
+                        session, claimed.session_id, SessionStatus(reason), str(exc)
+                    )
+                # Surface it on the Connectors page until the next successful health check:
+                # down when no session is left, degraded while other sessions still work.
                 connector = await session.get(Connector, job.connector_id)
                 if connector is not None:
-                    connector.health_status = HealthStatus.DOWN.value
+                    connector.health_status = (
+                        HealthStatus.DEGRADED.value if active_left else HealthStatus.DOWN.value
+                    )
                     connector.health_details = {
-                        "reason": "blocked" if isinstance(exc, Blocked) else "session_required",
+                        "reason": reason,
                         "error": str(exc)[:500],
                         "scan_run_id": str(job.scan_run_id),
+                        **(
+                            {"session": claimed.session_label, "active_sessions": active_left}
+                            if claimed.session_id is not None
+                            else {}
+                        ),
                     }
                     connector.last_health_check_at = now
             if src.status != ConnectorRunStatus.RUNNING:

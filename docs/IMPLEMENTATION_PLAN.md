@@ -271,3 +271,25 @@ listing daripada kedua-dua negeri.
 
 Belum disahkan: punca sebenar carian Pahang tanpa hasil di VPS (slug `kuantan` atau teks lokasi
 listing). Lajur `listings.location_json` di VPS menunjukkan teks lokasi yang diterima.
+
+## Selepas Phase 5: beberapa sesi cookie bergilir
+
+Permintaan pemilik (30 Dis 2026): simpan beberapa sesi cookie bagi satu connector, guna secara
+bergilir ("scan pertama guna kuki A, scan kedua guna kuki B"), dan had bilangan sesi ditetapkan di
+Settings. Ini pengecualian yang diluluskan pemilik kepada dasar "tiada bypass" (lihat
+`docs/CONNECTORS.md`).
+
+| Perubahan | Backend | Web |
+|-----------|---------|-----|
+| Beberapa sesi | `connector_sessions` berbilang baris (`label`, `status`, `last_used_at`, `use_count`, `last_error`), migration `0006`; API `/connectors/{id}/sessions` (GET, POST, PATCH, DELETE) menggantikan `/session` | Panel Sessions: senarai, status, bilangan scan, tambah / tukar nama / ganti cookie / padam |
+| Giliran | `pick_session`: sesi aktif paling lama tidak digunakan; health check dan Test tidak mengubah giliran | — |
+| Kegagalan | Sesi `blocked` / `session_required` / `expired` / `unreadable` dilangkau; tiada cubaan semula dengan akaun lain; connector `degraded` jika masih ada sesi aktif, `down` jika tiada | Sebab kegagalan dan nama sesi dipaparkan pada kad connector |
+| Had | `app_settings.connector_session_limit` (lalai 5, 1–20); 409 apabila penuh | Settings → Connector sessions |
+
+Pengesahan: backend pytest (baharu `tests/integration/test_connector_sessions.py`, termasuk tiga
+scan Facebook bergilir dengan pelayar sebenar terhadap pelayan Facebook palsu); migration 0006
+diuji naik/turun pada data lama dan `alembic check`; Vitest web; panel dan tetapan disemak dalam
+stack dev.
+
+Belum disahkan: giliran dengan akaun Facebook sebenar di VPS. Android tidak berubah (urus sesi di
+web sahaja).

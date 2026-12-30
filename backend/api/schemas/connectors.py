@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -91,25 +92,57 @@ class ConnectorTestOut(BaseModel):
     error: str | None
 
 
+Cookies = list[dict[str, Any]] | dict[str, Any] | str
+
+
 class ConnectorSessionIn(BaseModel):
-    """Cookies of the owner's logged-in browser session.
+    """Cookies of one logged-in browser session (one account).
 
     `cookies`: a list of cookie objects as exported by a browser extension (Cookie-Editor:
     name, value, domain, path, expirationDate, httpOnly, secure, sameSite), a Playwright
-    `storage_state` object, or a `Cookie` header string.
+    `storage_state` object, or a `Cookie` header string. `label`: a name to tell sessions
+    apart (default "Session N").
     """
 
     model_config = ConfigDict(extra="forbid")
 
-    cookies: list[dict[str, Any]] | dict[str, Any] | str
+    label: str = Field(default="", max_length=80)
+    cookies: Cookies
+
+
+class ConnectorSessionUpdate(BaseModel):
+    """Rename a session and/or replace its cookies (which makes it active again)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label: str | None = Field(default=None, min_length=1, max_length=80)
+    cookies: Cookies | None = None
 
 
 class ConnectorSessionOut(BaseModel):
-    """Session status. Cookie values are never returned."""
+    """One stored session. Cookie values are never returned."""
 
+    id: uuid.UUID
     connector_id: str
-    configured: bool
+    label: str
+    status: str = Field(
+        description="active | expired | session_required | blocked | unreadable. "
+        "Only active sessions are used by scans."
+    )
     cookie_count: int
     cookie_names: list[str]
     expires_at: datetime | None
-    updated_at: datetime | None
+    last_used_at: datetime | None
+    use_count: int
+    last_error: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ConnectorSessionsOut(BaseModel):
+    """Sessions of a connector, in the order they were added. Scans use the active ones in
+    turn (least recently used first)."""
+
+    limit: int = Field(description="Most sessions one connector may hold (Settings)")
+    active: int
+    items: list[ConnectorSessionOut]

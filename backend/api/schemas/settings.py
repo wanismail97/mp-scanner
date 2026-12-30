@@ -5,6 +5,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from api.schemas.searches import Keyword
+from core.app_settings import MAX_CONNECTOR_SESSION_LIMIT
 
 ChatId = Annotated[
     str,
@@ -50,3 +51,18 @@ class KeywordSuggestionOut(BaseModel):
 
 class KeywordSuggestionsOut(BaseModel):
     suggestions: list[KeywordSuggestionOut]
+
+
+class ConnectorSessionSettingsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    limit: int = Field(
+        ge=1,
+        le=MAX_CONNECTOR_SESSION_LIMIT,
+        description="Most cookie sessions one connector may hold",
+    )
+
+
+class ConnectorSessionSettingsOut(BaseModel):
+    limit: int
+    max_limit: int = MAX_CONNECTOR_SESSION_LIMIT

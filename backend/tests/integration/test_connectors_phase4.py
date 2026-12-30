@@ -11,7 +11,7 @@ from sqlalchemy import select
 from connectors.facebook.tests.test_facebook import CHROMIUM, fake_marketplace  # noqa: F401
 from core.database import session_scope
 from core.enums import WorkerQueue
-from core.models import ConnectorSession, Listing, ScanRunConnector
+from core.models import Listing, ScanRunConnector
 from core.queue import get_valkey, queue_key
 from workers.jobs import ScanJob
 from workers.worker import Worker
@@ -21,15 +21,6 @@ from .conftest import create_and_start, drain, scheduler_tick
 MUDAH_PAGE = (
     Path(__file__).parents[2] / "connectors/mudah/tests/fixtures/search_next_data.html"
 ).read_text()
-FB_COOKIES = [
-    {"name": "c_user", "value": "1000", "domain": ".facebook.com", "expirationDate": 1900000000},
-    {
-        "name": "xs",
-        "value": "very-secret-value",
-        "domain": ".facebook.com",
-        "expirationDate": 1890000000,
-    },
-]
 
 
 async def enable(
@@ -43,40 +34,6 @@ async def enable(
         body["config"] = config
     r = await client.patch(f"/api/v1/connectors/{connector_id}", json=body)
     assert r.status_code == 200, r.text
-
-
-async def test_session_api_stores_encrypted_cookies_and_never_returns_values(
-    client: httpx.AsyncClient,
-) -> None:
-    r = await client.get("/api/v1/connectors/facebook/session")
-    assert r.status_code == 200 and r.json()["configured"] is False
-
-    r = await client.put("/api/v1/connectors/facebook/session", json={"cookies": FB_COOKIES[:1]})
-    assert r.status_code == 422 and "xs" in r.json()["error"]["message"]
-
-    r = await client.put("/api/v1/connectors/facebook/session", json={"cookies": FB_COOKIES})
-    assert r.status_code == 200, r.text
-    body = r.json()
-    assert body["configured"] and body["cookie_count"] == 2
-    assert body["cookie_names"] == ["c_user", "xs"] and body["expires_at"].startswith("2029-")
-    assert "very-secret-value" not in r.text
-
-    async with session_scope() as s:
-        rows = (await s.scalars(select(ConnectorSession))).all()
-    assert len(rows) == 1 and "very-secret-value" not in str(rows[0].session_metadata)
-
-    # Replacing keeps a single row.
-    r = await client.put("/api/v1/connectors/facebook/session", json={"cookies": "c_user=2; xs=3"})
-    assert r.status_code == 200 and r.json()["expires_at"] is None
-    async with session_scope() as s:
-        assert len((await s.scalars(select(ConnectorSession))).all()) == 1
-
-    # Connectors without a login reject sessions.
-    r = await client.put("/api/v1/connectors/mudah/session", json={"cookies": "a=b"})
-    assert r.status_code == 422
-
-    assert (await client.delete("/api/v1/connectors/facebook/session")).status_code == 204
-    assert (await client.get("/api/v1/connectors/facebook/session")).json()["configured"] is False
 
 
 async def test_connector_config_is_validated_and_shown_with_defaults(
@@ -162,8 +119,8 @@ async def test_facebook_scan_runs_on_the_browser_worker(
         {"base_url": fake_marketplace, "max_scrolls": 1, "scroll_wait_seconds": 0.5},
     )
     # Cookies scoped to the local fake marketplace (the real site uses .facebook.com).
-    r = await client.put(
-        "/api/v1/connectors/facebook/session",
+    r = await client.post(
+        "/api/v1/connectors/facebook/sessions",
         json={
             "cookies": [
                 {"name": "c_user", "value": "1", "domain": "127.0.0.1", "path": "/"},
@@ -171,7 +128,7 @@ async def test_facebook_scan_runs_on_the_browser_worker(
             ]
         },
     )
-    assert r.status_code == 200, r.text
+    assert r.status_code == 201, r.text
     await create_and_start(
         client,
         keywords=["iPhone 15 Pro"],

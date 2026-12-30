@@ -87,11 +87,14 @@ Setiap connector sebenar menjalankan **satu carian sebenar** (`health_query`, la
 | Halaman dikenali tetapi tiada listing | `degraded` | `no_listings_parsed` |
 | Listing gagal dinormalisasi | `degraded` | `normalize_failed` |
 | Disekat | `down` | `blocked` |
-| Sesi tiada / tamat | `down` | `session_required` |
+| Tiada sesi aktif | `down` | `session_required` |
 | Ralat lain | `down` | `error` |
 
-Worker juga menanda connector `down` apabila scan gagal kerana `Blocked` atau `SessionRequired`
-(`health_details` mengandungi `reason`, `error`, `scan_run_id`).
+Worker juga menanda connector apabila scan gagal kerana `Blocked` atau `SessionRequired`
+(`health_details` mengandungi `reason`, `error`, `scan_run_id`). Bagi connector bersesi, sesi yang
+gagal ditanda (`blocked` / `session_required`) dan `health_details` turut mengandungi `session`
+(label) dan `active_sessions`. Connector ditanda `degraded` jika masih ada sesi aktif lain, dan
+`down` jika tiada.
 
 ### Dasar sekatan (tiada bypass)
 
@@ -100,13 +103,33 @@ stealth / fingerprint evasion, tiada putaran proxy. Apabila disekat, connector b
 melaporkan `blocked`, dan worker tidak mencuba semula. Kadar permintaan dihadkan (lalai 3 s
 antara permintaan, `concurrency` 1).
 
+**Pengecualian yang diluluskan pemilik (30 Dis 2026): giliran beberapa akaun.** Pemilik boleh
+menyimpan beberapa sesi cookie (akaun sendiri) bagi satu connector, dan setiap scan menggunakan
+sesi seterusnya secara bergilir (scan 1 → akaun A, scan 2 → akaun B, …). Had keselamatan: sesi yang
+disekat atau diminta log masuk semula ditanda dan tidak digunakan lagi sehingga cookie baharu
+ditampal; scan yang gagal **tidak** dicuba semula dengan akaun lain dalam job yang sama; tiada
+proxy, stealth atau penyelesaian CAPTCHA.
+
 ### Sesi log masuk (`connector_sessions`)
 
 Untuk connector `requires_session` (Facebook). Pemilik mengeksport cookie daripada pelayar yang
 telah log masuk (contoh: sambungan Cookie-Editor → Export JSON) dan menampalnya di halaman
-Connectors → Session (`PUT /connectors/{id}/session`). Format diterima: senarai cookie
+Connectors → Sessions (`POST /connectors/{id}/sessions`). Format diterima: senarai cookie
 (Cookie-Editor / Playwright), objek `{"cookies": [...]}` (Playwright `storage_state`) atau
 header `Cookie: a=b; c=d`.
+
+Satu connector boleh mempunyai beberapa sesi (akaun), sehingga had dalam Settings → Connector
+sessions (lalai 5, maksimum 20). Giliran (`connectors/sessions.py` `pick_session`):
+
+- Setiap job scan mengambil sesi `active` yang `last_used_at` paling lama (yang belum pernah
+  digunakan dahulu), kemudian menanda `last_used_at` dan `use_count`. Dengan tiga sesi, urutan
+  ialah A, B, C, A, … Baris dikunci (`FOR UPDATE SKIP LOCKED`) supaya worker serentak mengambil
+  sesi berbeza.
+- Health check dan Test hanya melihat sesi seterusnya; giliran tidak berubah.
+- Sesi yang tamat tempoh ditanda `expired`; sesi yang tidak boleh dinyahsulit ditanda
+  `unreadable`; sesi yang menyebabkan `Blocked` / `SessionRequired` ditanda `blocked` /
+  `session_required`. Semua dilangkau sehingga cookie diganti (`PATCH`), yang mengembalikan
+  status `active`.
 
 Cookie disulitkan (Fernet; kunci diterbitkan dengan HKDF-SHA256 daripada
 `MPS_AUTH_SECRET_KEY`) sebelum disimpan. API hanya memulangkan ringkasan (bilangan dan nama
