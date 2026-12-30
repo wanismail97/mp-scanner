@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime
 from typing import Any
 
@@ -10,6 +11,8 @@ from api.schemas.connectors import (
     ConnectorOut,
     ConnectorSessionIn,
     ConnectorSessionOut,
+    ConnectorSessionsOut,
+    ConnectorSessionUpdate,
     ConnectorTestIn,
     ConnectorTestOut,
     ConnectorUpdate,
@@ -19,8 +22,17 @@ from connectors.base.exceptions import ConfigurationError
 from connectors.base.models import SearchCriteria, SearchLocation
 from connectors.health import run_health_check, run_test_search, session_for
 from connectors.registry import available_connectors
-from connectors.sessions import delete_session, get_session_row, save_session
-from core.errors import NotFound, ValidationFailed
+from connectors.sessions import (
+    SessionStatus,
+    add_session,
+    count_sessions,
+    delete_session,
+    get_session,
+    list_sessions,
+    replace_cookies,
+)
+from core.app_settings import connector_session_limit
+from core.errors import Conflict, NotFound, ValidationFailed
 from core.models import Connector, ConnectorSession
 
 router = APIRouter(prefix="/connectors", tags=["connectors"])
@@ -69,23 +81,20 @@ def _class_of(connector: Connector) -> type[BaseConnector]:
     return cls
 
 
-def _session_out(connector_id: str, row: ConnectorSession | None) -> ConnectorSessionOut:
-    if row is None:
-        return ConnectorSessionOut(
-            connector_id=connector_id,
-            configured=False,
-            cookie_count=0,
-            cookie_names=[],
-            expires_at=None,
-            updated_at=None,
-        )
+def _session_out(row: ConnectorSession) -> ConnectorSessionOut:
     meta = row.session_metadata or {}
     return ConnectorSessionOut(
-        connector_id=connector_id,
-        configured=True,
+        id=row.id,
+        connector_id=row.connector_id,
+        label=row.label,
+        status=row.status,
         cookie_count=int(meta.get("cookie_count", 0)),
         cookie_names=list(meta.get("cookie_names", [])),
         expires_at=row.expires_at,
+        last_used_at=row.last_used_at,
+        use_count=row.use_count,
+        last_error=row.last_error,
+        created_at=row.created_at,
         updated_at=row.updated_at,
     )
 
@@ -163,37 +172,80 @@ async def test_connector(
     )
 
 
-@router.get("/{connector_id}/session", response_model=ConnectorSessionOut)
-async def get_connector_session(connector_id: str, session: SessionDep) -> ConnectorSessionOut:
-    await _get(session, connector_id)
-    return _session_out(connector_id, await get_session_row(session, connector_id))
-
-
-@router.put("/{connector_id}/session", response_model=ConnectorSessionOut)
-async def put_connector_session(
-    connector_id: str, body: ConnectorSessionIn, session: SessionDep
-) -> ConnectorSessionOut:
-    """Store the owner's session cookies (encrypted) for a connector that requires a login."""
-    connector = await _get(session, connector_id)
-    cls = _class_of(connector)
+def _validated_session(
+    connector: Connector, cookies: Any
+) -> tuple[dict[str, Any], datetime | None]:
     if not (connector.capabilities or {}).get("requires_session"):
         raise ValidationFailed("This connector does not use a session")
     try:
-        data = cls.validate_session({"cookies": body.cookies})
+        data = _class_of(connector).validate_session({"cookies": cookies})
     except ConfigurationError as exc:
         raise ValidationFailed(str(exc), details=exc.details.get("errors")) from exc
     expires = data.pop("expires_at", None)
-    row = await save_session(
-        session, connector_id, data, datetime.fromisoformat(expires) if expires else None
+    return data, datetime.fromisoformat(expires) if expires else None
+
+
+async def _session_row(
+    session: SessionDep, connector_id: str, session_id: uuid.UUID
+) -> ConnectorSession:
+    row = await get_session(session, connector_id, session_id)
+    if row is None:
+        raise NotFound("Session not found")
+    return row
+
+
+@router.get("/{connector_id}/sessions", response_model=ConnectorSessionsOut)
+async def list_connector_sessions(connector_id: str, session: SessionDep) -> ConnectorSessionsOut:
+    await _get(session, connector_id)
+    rows = await list_sessions(session, connector_id)
+    return ConnectorSessionsOut(
+        limit=await connector_session_limit(session),
+        active=sum(r.status == SessionStatus.ACTIVE for r in rows),
+        items=[_session_out(r) for r in rows],
     )
+
+
+@router.post("/{connector_id}/sessions", response_model=ConnectorSessionOut, status_code=201)
+async def add_connector_session(
+    connector_id: str, body: ConnectorSessionIn, session: SessionDep
+) -> ConnectorSessionOut:
+    """Store one more session (encrypted cookies of another account). Scans use the active
+    sessions in turn."""
+    connector = await _get(session, connector_id)
+    data, expires_at = _validated_session(connector, body.cookies)
+    limit = await connector_session_limit(session)
+    if await count_sessions(session, connector_id) >= limit:
+        raise Conflict(
+            f"Session limit reached ({limit}). Remove a session or raise the limit in Settings."
+        )
+    row = await add_session(session, connector_id, data, expires_at, body.label.strip())
     await session.commit()
     await session.refresh(row)
-    return _session_out(connector_id, row)
+    return _session_out(row)
 
 
-@router.delete("/{connector_id}/session", status_code=204)
-async def delete_connector_session(connector_id: str, session: SessionDep) -> Response:
+@router.patch("/{connector_id}/sessions/{session_id}", response_model=ConnectorSessionOut)
+async def update_connector_session(
+    connector_id: str, session_id: uuid.UUID, body: ConnectorSessionUpdate, session: SessionDep
+) -> ConnectorSessionOut:
+    """Rename a session, or paste new cookies for it (it becomes active again)."""
+    connector = await _get(session, connector_id)
+    row = await _session_row(session, connector_id, session_id)
+    if body.cookies is not None:
+        replace_cookies(row, *_validated_session(connector, body.cookies))
+    if body.label is not None:
+        row.label = body.label.strip()
+    await session.commit()
+    await session.refresh(row)
+    return _session_out(row)
+
+
+@router.delete("/{connector_id}/sessions/{session_id}", status_code=204)
+async def delete_connector_session(
+    connector_id: str, session_id: uuid.UUID, session: SessionDep
+) -> Response:
     await _get(session, connector_id)
-    await delete_session(session, connector_id)
+    await _session_row(session, connector_id, session_id)
+    await delete_session(session, connector_id, session_id)
     await session.commit()
     return Response(status_code=204)

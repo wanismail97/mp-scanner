@@ -13,7 +13,7 @@ class ConnectorCapabilities(BaseModel):
     supports_price_tracking: bool = False
     supports_location_filter: bool = False
     supports_pagination: bool = False
-    # Needs a user-provided session (cookies) stored with PUT /connectors/{id}/session.
+    # Needs a user-provided session (cookies) stored with POST /connectors/{id}/sessions.
     requires_session: bool = False
 
 

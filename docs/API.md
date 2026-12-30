@@ -73,15 +73,18 @@ Semua endpoint `/api/v1` memerlukan sesi kecuali `POST /auth/login`. Tanpa sesi 
 | GET | `/features` | Ciri pilihan pelayan: `{"telegram": bool, "keyword_suggestions": bool}` — Phase 5 |
 | GET | `/settings/telegram` | `{"available", "enabled", "chat_id"}` — `available` = bot token ditetapkan pada pelayan — Phase 5 |
 | PUT | `/settings/telegram` | `{"enabled": bool, "chat_id": "123456" \| "-100…" \| "@channel" \| null}` (422 jika `enabled` tanpa `chat_id`) — Phase 5 |
+| GET | `/settings/connector-sessions` | `{"limit", "max_limit"}` — had sesi cookie bagi setiap connector (lalai 5, maksimum 20) |
+| PUT | `/settings/connector-sessions` | `{"limit": 1..20}` — menurunkan had tidak memadam sesi sedia ada; hanya menghalang penambahan |
 | POST | `/settings/telegram/test` | Hantar mesej ujian → `{"ok": true}` (503 jika tiada bot token; 422 jika tiada chat ID atau Telegram menolak; 502 jika Telegram tidak dapat dihubungi) — Phase 5 |
 | POST | `/searches/keyword-suggestions` | Cadangan keyword AI (Claude): `{"name"?, "keywords", "required_keywords", "exclude_keywords"}` → `{"suggestions": [{"keyword", "reason"}]}`. Tiada yang ditambah secara automatik. 503 jika `MPS_ANTHROPIC_API_KEY` tiada; 422 tanpa keyword; 502 jika Claude gagal — Phase 5 |
 | GET | `/marketplaces` | Senarai marketplace |
 | PATCH | `/marketplaces/{id}` | `{"enabled": bool}` — marketplace dinyahaktif tidak boleh dipilih untuk carian baharu dan dilangkau oleh scheduler — Phase 2 |
 | GET | `/connectors` | Senarai connector + metadata (5.4), `requires_session`, `health_details` (termasuk `reason`), `config` (berkesan) dan `config_overrides` |
 | PATCH | `/connectors/{id}` | Tetapan operasi: `enabled`, `concurrency` (1–50), `timeout_seconds` (5–3600), `max_attempts` (1–10) — Phase 2; `config` (override JSON, disahkan dengan model config connector; `{}` = lalai) — Phase 4 |
-| GET | `/connectors/{id}/session` | Status sesi: `configured`, `cookie_count`, `cookie_names`, `expires_at`, `updated_at` — tiada nilai cookie (Phase 4) |
-| PUT | `/connectors/{id}/session` | `{"cookies": [...] \| {...} \| "a=b; c=d"}` — simpan sesi tersulit; hanya connector `requires_session` (422 jika tidak / cookie wajib tiada) (Phase 4) |
-| DELETE | `/connectors/{id}/session` | Padam sesi (204) (Phase 4) |
+| GET | `/connectors/{id}/sessions` | `{"limit", "active", "items": [...]}` — senarai sesi cookie (akaun) mengikut urutan ditambah. Setiap item: `id`, `label`, `status` (`active` \| `expired` \| `session_required` \| `blocked` \| `unreadable`), `cookie_count`, `cookie_names`, `expires_at`, `last_used_at`, `use_count`, `last_error`, `created_at`, `updated_at` — tiada nilai cookie |
+| POST | `/connectors/{id}/sessions` | `{"label"?: "…", "cookies": [...] \| {...} \| "a=b; c=d"}` → 201 + item. Label lalai "Session N". 422 jika connector tanpa `requires_session` / cookie wajib tiada; 409 jika had sesi dicapai |
+| PATCH | `/connectors/{id}/sessions/{session_id}` | `{"label"?, "cookies"?}` — tukar nama dan/atau ganti cookie (status kembali `active`, `last_error` dikosongkan) |
+| DELETE | `/connectors/{id}/sessions/{session_id}` | Padam satu sesi (204) |
 | GET | `/connectors/{id}/health` | Jalankan health check dan simpan status |
 | POST | `/connectors/{id}/test` | Dry-run carian connector (tiada data disimpan) |
 

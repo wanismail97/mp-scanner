@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from connectors.base.exceptions import ConnectorError
 from connectors.base.models import NormalizedListing, SearchCriteria
 from connectors.registry import available_connectors
-from connectors.sessions import load_session
+from connectors.sessions import pick_session
 from core.database import db_now
 from core.enums import HealthStatus
 from core.models import Connector
@@ -19,9 +19,11 @@ from workers.pipeline import INVALID_LISTING_ERRORS, normalize_raw
 
 
 async def session_for(session: AsyncSession, connector: Connector) -> dict[str, Any] | None:
+    """The session next in turn, without moving the turn on (health checks, test searches)."""
     if not (connector.capabilities or {}).get("requires_session"):
         return None
-    return await load_session(session, connector.id)
+    picked = await pick_session(session, connector.id, mark_used=False)
+    return picked.data if picked else None
 
 
 async def run_health_check(

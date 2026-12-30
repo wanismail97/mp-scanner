@@ -9,6 +9,7 @@ import { Icon } from "~/components/Icon";
 import { PageHeader } from "~/components/PageHeader";
 import { useLogout } from "~/features/auth/useLogout";
 import { TemplateList } from "~/features/searches/templates";
+import { ConnectorSessionSettings } from "~/features/settings/ConnectorSessionSettings";
 import { TelegramSettings } from "~/features/settings/TelegramSettings";
 import { getTheme, setTheme } from "~/services/theme";
 
@@ -45,6 +46,13 @@ function SettingsPage() {
       <Card className="mt-4">
         <CardHeader title="Telegram" description="Receive alerts from your Telegram bot." />
         <TelegramSettings />
+      </Card>
+      <Card className="mt-4">
+        <CardHeader
+          title="Connector sessions"
+          description="Login cookies for connectors such as Facebook. Add accounts on the Connectors page."
+        />
+        <ConnectorSessionSettings />
       </Card>
       <Card className="mt-4">
         <CardHeader title="Search templates" description="Reuse search criteria in New Scan." />

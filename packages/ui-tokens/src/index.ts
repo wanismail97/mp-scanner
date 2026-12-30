@@ -71,6 +71,10 @@ export const statusTone = {
   disabled: "textSubtle",
   unknown: "textMuted",
   unavailable: "textSubtle",
+  // Connector cookie sessions
+  session_required: "warning",
+  blocked: "danger",
+  unreadable: "danger",
 } as const satisfies Record<string, ColorToken>;
 
 export type StatusName = keyof typeof statusTone;

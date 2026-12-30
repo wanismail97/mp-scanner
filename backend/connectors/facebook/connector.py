@@ -49,9 +49,7 @@ class FacebookConnector(BaseConnector):
     def _cookies(self) -> list[dict[str, Any]]:
         cookies = (self.session or {}).get("cookies")
         if not cookies:
-            raise SessionRequired(
-                "No Facebook session configured (PUT /connectors/facebook/session)"
-            )
+            raise SessionRequired("No active Facebook session (add one on the Connectors page)")
         return list(cookies)
 
     async def initialize(self) -> None:
