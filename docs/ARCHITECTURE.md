@@ -73,7 +73,7 @@ Semua pengiraan masa menggunakan `now()` PostgreSQL. Jadual disimpan dalam DB, j
 - **Claim**: baris `scan_run_connectors` dikunci (`FOR UPDATE SKIP LOCKED`) dan ditukar `queued → running`. Entri queue berganda diabaikan → job idempotent.
 - **Concurrency per connector**: lease dalam Valkey sorted set (`mps:concurrency:{connector}`) dengan tamat tempoh. Jika penuh, job ditangguh sebentar.
 - **Timeout**: `connectors.timeout_seconds` dikenakan pada `search()`.
-- **Retry**: ralat `retryable` (cth. `ConnectorUnavailable`, `ConnectorTimeout`, `RateLimited`) dicuba semula dengan exponential backoff (`base × 2^(n-1)`, had maksimum, jitter ±20%) sehingga `connectors.max_attempts`. Setiap kegagalan direkod dalam `scan_errors`. Kegagalan muktamad → event `connector_error`.
+- **Retry**: ralat `retryable` (cth. `ConnectorUnavailable`, `ConnectorTimeout`, `RateLimited`) dicuba semula dengan exponential backoff (`base × 2^(n-1)`, had maksimum, jitter ±20%) sehingga `connectors.max_attempts`. Setiap kegagalan direkod dalam `scan_errors`. Kegagalan muktamad → event `connector_error`, tetapi tidak setiap scan: satu notifikasi bagi setiap connector dan punca (jenis ralat) sehingga scan connector itu berjaya semula, merentas semua carian pengguna. Punca berbeza dinotifikasi semula. Sesi cookie yang ditolak dinotifikasi sekali (ia tidak digunakan lagi sehingga cookie diganti).
 - **Berhenti serta-merta**: `POST /searches/{id}/pause` menanda run `paused` dan menetapkan kunci `mps:cancel:{run}`; worker memantau kunci itu semasa `search()` dan antara listing, lalu membatalkan kerja.
 - **Pipeline** (`workers/pipeline.py`): setiap listing diproses dalam transaksi sendiri dengan advisory lock pada identitinya (external ID / URL / fingerprint) supaya worker serentak tidak mencipta listing pendua.
 
@@ -218,7 +218,7 @@ worker → notifications (pending) → scheduler push_loop (setiap MPS_PUSH_INTE
   tiada sesi aktif → `SessionRequired`.
 - `Blocked` dan `SessionRequired` tidak diulang, termasuk dengan akaun lain. Worker menanda sesi
   yang gagal, menanda connector `degraded` (masih ada sesi aktif) atau `down` (tiada), dengan
-  `health_details.reason`, dan notifikasi `connector_error` dicipta seperti kegagalan lain.
+  `health_details.reason`, dan notifikasi `connector_error` dicipta mengikut peraturan sekali-bagi-setiap-punca di atas.
 - Tiada pintasan anti-bot (CAPTCHA, stealth, proxy). Lihat `docs/CONNECTORS.md`.
 
 ## Lokasi carian

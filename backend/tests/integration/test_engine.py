@@ -257,6 +257,36 @@ async def test_permanent_failure_emits_connector_error(client: httpx.AsyncClient
     assert await notif("connector_error") == 1
 
 
+async def test_connector_error_is_notified_once_per_cause_until_a_scan_succeeds(
+    client: httpx.AsyncClient,
+) -> None:
+    failing = {"items": ITEMS, "fail_times": 99, "fail_retryable": False}
+    await set_mock_config({**failing, "nonce": str(uuid.uuid4())}, max_attempts=1)
+    first = await create_and_start(client, name="First")
+    second = await create_and_start(client, name="Second")
+    await scheduler_tick()  # both searches start now
+    await drain()
+    for _ in range(2):
+        await run_once(first["id"])
+        await run_once(second["id"])
+    # Six failed scans over two searches, one cause: one alert.
+    assert await count("SELECT count(*) FROM scan_runs WHERE status = 'failed'") == 6
+    assert await notif("connector_error") == 1
+
+    # Another cause is reported again.
+    await set_mock_config({"items": ITEMS, "delay_seconds": 3}, timeout_seconds=1)
+    await run_once(first["id"])
+    assert await notif("connector_error") == 2
+
+    # After a scan succeeds, the same failure is a new incident.
+    await set_mock_config({"items": ITEMS}, timeout_seconds=120)
+    await run_once(first["id"])
+    await set_mock_config({**failing, "nonce": str(uuid.uuid4())})
+    await run_once(first["id"])
+    await run_once(second["id"])
+    assert await notif("connector_error") == 3
+
+
 async def test_job_timeout(client: httpx.AsyncClient) -> None:
     await set_mock_config({"items": ITEMS, "delay_seconds": 3}, timeout_seconds=1, max_attempts=1)
     await create_and_start(client)

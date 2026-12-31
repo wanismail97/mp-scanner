@@ -215,8 +215,32 @@ async def test_browser_scans_rotate_accounts_and_drop_a_rejected_one(
     items = {s["label"]: s for s in (await client.get(SESSIONS)).json()["items"]}
     assert items["Wrong site"]["status"] == "session_required"
     assert items["A"]["use_count"] == 2 and items["Wrong site"]["use_count"] == 1
+    # The rejected session is reported once.
+    alerts = (await client.get("/api/v1/notifications?event_type=connector_error")).json()
+    assert alerts["total"] == 1 and "Wrong site" in alerts["items"][0]["body"]
     conn = {c["id"]: c for c in (await client.get("/api/v1/connectors")).json()}["facebook"]
     # Other sessions still work: degraded, not down.
     assert conn["health_status"] == "degraded"
     assert conn["health_details"]["session"] == "Wrong site"
     assert conn["health_details"]["active_sessions"] == 2
+
+
+async def test_scans_without_an_active_session_are_notified_once(
+    client: httpx.AsyncClient,
+) -> None:
+    await enable(client, "facebook")
+    await create_and_start(
+        client,
+        keywords=["iPhone 15 Pro"],
+        exclude_keywords=[],
+        price_min=None,
+        price_max=None,
+        condition=[],
+        location=None,
+        marketplaces=["facebook"],
+    )
+    for _ in range(3):
+        src = await run_browser_scan()
+        assert src.status == "failed" and "No active Facebook session" in (src.error or "")
+    alerts = (await client.get("/api/v1/notifications?event_type=connector_error")).json()
+    assert alerts["total"] == 1
