@@ -54,6 +54,27 @@ docker compose run --rm api python -m core.cli create-user --email anda@contoh.c
 Service: `postgres`, `valkey`, `migrate` (sekali jalan), `api`, `scheduler`, `worker-http`,
 `worker-browser` (Playwright + Chromium, untuk Facebook Marketplace), `nginx` (dashboard + proxy `/api`).
 
+### Domain dan HTTPS
+
+Untuk menggunakan domain (cth. `mps.contoh.com`), letakkan proksi HTTPS pada hos di hadapan
+`nginx`. Contohnya [Caddy](https://caddyserver.com), yang mendapatkan sijil Let's Encrypt secara
+automatik:
+
+1. DNS: rekod `A` untuk nama domain → IP VPS. Port 80 dan 443 mesti terbuka.
+2. `/etc/caddy/Caddyfile`:
+   ```
+   mps.contoh.com {
+       reverse_proxy 127.0.0.1:8080
+   }
+   ```
+3. `.env`: `WEB_PORT=127.0.0.1:8080` (port HTTP tidak lagi terbuka ke luar) dan
+   `MPS_AUTH_COOKIE_SECURE=true`, kemudian `docker compose up -d`.
+
+`nginx` mempercayai `X-Forwarded-For` daripada alamat peribadi (proksi pada hos), supaya had cubaan
+log masuk kekal bagi setiap pelanggan. Proksi mesti menggantikan header itu, bukan menambah pada
+header daripada pelanggan (Caddy berbuat begitu secara lalai). Aplikasi Android: taip
+`https://mps.contoh.com` pada skrin log masuk.
+
 ### Marketplace connectors (Phase 4)
 
 Connector: Facebook Marketplace, Carousell, Mudah.my, Shopee, Lazada (lihat
