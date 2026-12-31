@@ -293,3 +293,17 @@ stack dev.
 
 Belum disahkan: giliran dengan akaun Facebook sebenar di VPS. Android tidak berubah (urus sesi di
 web sahaja).
+
+## Selepas Phase 5: notifikasi ralat connector tidak berulang
+
+Permintaan pemilik (31 Dis 2026): tanpa kuki Facebook yang sah, setiap scan yang gagal mencipta
+notifikasi `connector_error` (kira-kira satu setiap minit dengan 5 carian), termasuk ke Telegram.
+
+- Satu notifikasi bagi setiap pengguna, connector dan punca (jenis ralat) sehingga scan connector itu
+  berjaya semula; merentas semua carian. Punca berbeza dinotifikasi semula.
+- Sesi cookie yang ditolak (`Blocked` / `SessionRequired`) dinotifikasi sekali dengan nama sesinya.
+- Kegagalan tetap direkod dalam `scan_errors` dan Scan History. Tiada migration (kunci `event_key`
+  sedia ada).
+
+Pengesahan: `test_connector_error_is_notified_once_per_cause_until_a_scan_succeeds`,
+`test_scans_without_an_active_session_are_notified_once`, dan semakan dalam ujian giliran sesi.

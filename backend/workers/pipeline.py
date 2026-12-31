@@ -90,7 +90,7 @@ async def _apply_match(
         )
     ).scalar_one_or_none()
 
-    base = {
+    base: dict[str, Any] = {
         "user_id": profile.user_id,
         "search_profile_id": profile.id,
         "listing_id": listing.id,

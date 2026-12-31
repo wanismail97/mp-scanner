@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from valkey.asyncio import Valkey
 
 from connectors.base.connector import BaseConnector
@@ -332,6 +333,51 @@ class Worker:
             await finalize_run(session, job.scan_run_id, now)
         log.info("job_cancelled", scan_run_id=str(job.scan_run_id), connector_id=job.connector_id)
 
+    @staticmethod
+    async def _connector_error_event(
+        session: AsyncSession, claimed: ClaimedJob, exc: Exception
+    ) -> NotificationEvent:
+        """The connector_error alert for a failed scan, keyed so it is not repeated every scan.
+
+        A rejected login session is reported once: it is not used again until its cookies are
+        replaced. Any other failure is reported once per connector and cause until a scan of that
+        connector succeeds; a different cause is reported again.
+        """
+        job = claimed.job
+        error = type(exc).__name__
+        if claimed.session_id is not None and isinstance(exc, Blocked | SessionRequired):
+            change = f"session:{claimed.session_id}:{job.scan_run_connector_id}"
+            body = (
+                f"Scan '{claimed.profile_name}': session '{claimed.session_label}' was rejected "
+                f"({error}). Paste fresh cookies on the Connectors page."
+            )
+        else:
+            last_ok = await session.scalar(
+                select(ScanRunConnector.id)
+                .where(
+                    ScanRunConnector.connector_id == job.connector_id,
+                    ScanRunConnector.status == ConnectorRunStatus.COMPLETED.value,
+                )
+                .order_by(ScanRunConnector.finished_at.desc().nulls_last())
+                .limit(1)
+            )
+            change = f"connector:{job.connector_id}:{error}:{last_ok or 'never'}"
+            body = (
+                f"Scan '{claimed.profile_name}': {error}. Further failures with the same cause "
+                "are not notified until a scan succeeds."
+            )
+        return NotificationEvent(
+            user_id=claimed.user_id,
+            event_type=NotificationEventType.CONNECTOR_ERROR,
+            change=change,
+            title=f"Connector {job.connector_id} failed",
+            body=body,
+            search_profile_id=claimed.profile_id,
+            scan_run_id=job.scan_run_id,
+            payload={"connector_id": job.connector_id, "attempts": claimed.attempt, "error": error},
+            per_search=False,
+        )
+
     async def _finish_failed(self, claimed: ClaimedJob, exc: Exception) -> None:
         job = claimed.job
         retryable = isinstance(exc, ConnectorError) and exc.retryable
@@ -399,16 +445,7 @@ class Worker:
                 profile = await session.get_one(SearchProfile, claimed.profile_id)
                 await emit(
                     session,
-                    NotificationEvent(
-                        user_id=claimed.user_id,
-                        event_type=NotificationEventType.CONNECTOR_ERROR,
-                        change=f"{job.scan_run_connector_id}",
-                        title=f"Connector {job.connector_id} failed",
-                        body=f"Scan '{claimed.profile_name}': {type(exc).__name__}",
-                        search_profile_id=claimed.profile_id,
-                        scan_run_id=job.scan_run_id,
-                        payload={"connector_id": job.connector_id, "attempts": claimed.attempt},
-                    ),
+                    await self._connector_error_event(session, claimed, exc),
                     profile=profile,
                 )
                 await finalize_run(session, job.scan_run_id, now)
