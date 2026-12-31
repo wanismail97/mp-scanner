@@ -118,6 +118,9 @@ Semua konfigurasi melalui environment variable berawalan `MPS_` (lihat `backend/
 - `backend/core/cli.py`: `create-user` dan `set-password`. Tiada pendaftaran awam.
 - Uvicorn dijalankan dengan `--proxy-headers`; Nginx menulis ganti `X-Forwarded-For` dengan alamat klien
   supaya had cubaan login menggunakan IP sebenar. Port API hanya terikat pada `127.0.0.1`.
+- Di belakang proksi HTTPS pada hos (domain, cth. Caddy), Nginx mengambil alamat klien daripada
+  `X-Forwarded-For` proksi itu (`real_ip`, hanya daripada alamat peribadi) dan menghantar
+  `X-Forwarded-Proto: https`. Klien yang terus ke port Nginx tidak boleh memalsukan alamatnya.
 - Nginx mencari alamat `api` melalui DNS Docker (`resolver 127.0.0.11`, cache 10 s) pada setiap
   permintaan, bukan sekali semasa mula. Container `api` yang dibina semula mendapat IP baharu; tanpa
   ini Nginx memberi 502 sehingga dimulakan semula. Nginx juga boleh bermula walaupun `api` belum hidup.
